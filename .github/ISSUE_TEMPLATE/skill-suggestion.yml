@@ -1,0 +1,31 @@
+name: Skill suggestion
+description: Propose a third-party skill for the catalog.
+labels: [catalog]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: Repository
+      description: owner/repo and the skill names.
+      placeholder: owner/repo · skill-a, skill-b
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: What job it does
+      description: The task it helps with, and for which kind of project or phase.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it belongs here
+      description: What it does better than the current catalog entries.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The repository has a license.
+        - label: I read the skill files, including any scripts it runs, and found no telemetry, remote code execution or writes outside the project.

@@ -1,0 +1,60 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [18, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Check the skill
+        run: node scripts/cli.mjs verify --skill
+
+      - name: Install into a scratch project
+        shell: bash
+        run: |
+          set -euo pipefail
+          demo="$RUNNER_TEMP/demo"
+          mkdir -p "$demo"
+          git -C "$demo" init -q
+          node scripts/cli.mjs init "$demo"
+          node "$demo/.agents/skills/northstar/scripts/cli.mjs" repair "$demo"
+          test -f "$demo/.agents/skills/northstar/state.json"
+          test -f "$demo/AGENTS.md"
+          test -f "$demo/.work/BRIEF.md"
+          test -L "$demo/.claude/skills/northstar" || test -d "$demo/.claude/skills/northstar"
+          grep -q "northstar" "$demo/.git/hooks/pre-commit"
+          test "$(grep -c '>>> northstar' "$demo/.git/info/exclude")" = 1
+          test ! -e "$demo/.agents/skills/northstar/.work"
+
+      - name: Hooks block kitchen files and AI trailers
+        shell: bash
+        run: |
+          set -euo pipefail
+          demo="$RUNNER_TEMP/demo"
+          cd "$demo"
+          git config user.email ci@example.com
+          git config user.name ci
+          echo note > .work/PLAN.md
+          git add -f .work/PLAN.md
+          if git commit -qm "chore: plan"; then echo "pre-commit let a kitchen file through"; exit 1; fi
+          git rm --cached -q .work/PLAN.md
+          echo "# demo" > README.md
+          git add README.md
+          git commit -qm "docs: add readme" -m "Co-authored-by: Claude <noreply@example.com>"
+          if git log -1 --format=%B | grep -qi "co-authored-by"; then echo "commit-msg kept the trailer"; exit 1; fi

@@ -1,0 +1,13 @@
+# northstar: one extended regex per line, matched case-insensitively against the commit message.
+# Lines starting with # are ignored. The install appends owner-specific terms from owner.local.json,
+# including words in the owner's own language (forms of address, "stronger model", "agent").
+stronger model|weaker model|bigger model
+handoff note|handoff
+\b(PLAN|OPEN|DECISIONS|ARCHITECTURE|AGENTS|CLAUDE|GEMINI|ASSISTANT_NOTES|QUALITY_GATES_AND_AUDIT)\.md\b
+\.work/
+as an ai|ai agent
+# >>> ai-tool-names (removed when policies.ai_terms_in_commits is true)
+\b(claude|anthropic|copilot|antigravity|chatgpt)\b
+\b(opus|sonnet|haiku|fable) ?[0-9]
+cursor (ai|agent|ide)
+# <<< ai-tool-names

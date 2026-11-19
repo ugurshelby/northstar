@@ -1,0 +1,1 @@
+Read /AGENTS.md first; it is the only rule authority in this workspace. The operating system is /.agents/skills/northstar/SKILL.md. The design authority is /.agents/skills/<project>-design/SKILL.md. Kitchen files (/.work/, /.agents/, AGENTS.md) are never committed.

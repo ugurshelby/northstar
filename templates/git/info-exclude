@@ -1,0 +1,19 @@
+# >>> northstar (kitchen files: never committed, never listed in .gitignore)
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+ASSISTANT_NOTES.md
+QUALITY_GATES_AND_AUDIT.md
+.agents/
+.agent/
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
+.github/copilot-instructions.md
+.github/instructions/
+.copilotignore
+.work/
+.superpowers/
+skills-lock.json
+# <<< northstar

@@ -1,0 +1,28 @@
+#!/bin/sh
+# northstar commit-msg: keeps commit messages in showcase voice.
+# Local hook (.git/hooks), never committed.
+msg_file="$1"
+
+# Strip tool trailers and footers, whatever a tool's default adds.
+sed -i.ns-bak -E \
+  -e '/^[[:space:]]*(Co-[Aa]uthored-[Bb]y|Claude-Session|Generated-[Bb]y|Assisted-[Bb]y|X-AI-[A-Za-z-]+):/d' \
+  -e '/[Gg]enerated (with|by) \[?(Claude|Cursor|Copilot|Gemini|Antigravity|ChatGPT|Codex|AI)/d' \
+  "$msg_file" && rm -f "$msg_file.ns-bak"
+
+banned_file="$(git rev-parse --git-dir)/info/commit-banned"
+[ -f "$banned_file" ] || exit 0
+
+body=$(grep -v '^#' "$msg_file")
+status=0
+while IFS= read -r pattern || [ -n "$pattern" ]; do
+  case "$pattern" in ''|'#'*) continue ;; esac
+  if printf '%s\n' "$body" | grep -qiE -- "$pattern"; then
+    echo "northstar: commit message matches a banned pattern: $pattern" >&2
+    status=1
+  fi
+done < "$banned_file"
+
+if [ "$status" -ne 0 ]; then
+  echo "Rewrite it in neutral developer language: what changed and why (references/04-git-showcase.md)." >&2
+fi
+exit $status

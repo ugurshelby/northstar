@@ -1,0 +1,61 @@
+.gitignore
+
+# Dependencies
+node_modules/
+.pnpm-store/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Build output and caches
+.next/
+out/
+dist/
+build/
+release/
+coverage/
+.turbo/
+.vercel/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!*.key.example
+*.p12
+*.pfx
+*-key.json
+*credentials*.json
+*password*
+*passwd*
+*secret*.txt
+*api-key*
+*apikey*
+
+# Data dumps, backups, captures
+*.sql.gz
+*.sql.gz.gpg
+*.dump
+*.har
+*.bak
+
+# Logs and local output
+*.log
+npm-debug.log*
+logs/
+output/
+screenshots/
+
+# Editor and OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/

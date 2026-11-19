@@ -1,0 +1,37 @@
+{
+  "name": "northstar",
+  "version": "4.0.0",
+  "description": "An operating system for AI coding agents: owner brief, autonomy levels, phases, quality gates, security tiers and vetted skills, installed into any project.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "northstar": "scripts/cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "SKILL.md",
+    "VERSION",
+    "CHANGELOG.md",
+    "LICENSE",
+    "catalog",
+    "design/GUIDE.md",
+    "design/library",
+    "references",
+    "scripts",
+    "security",
+    "stacks",
+    "templates",
+    "workflows",
+    "owner.example.json"
+  ],
+  "scripts": {
+    "verify": "node scripts/cli.mjs verify --skill"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ugurshelby/northstar.git"
+  }
+}

@@ -1,0 +1,23 @@
+name: Bug
+description: Something in the rules, workflows or CLI does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: The file and section, or the CLI command and its output (remove any secrets or personal data).
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Northstar version, coding agent and model, operating system, Node version.

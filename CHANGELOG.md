@@ -1,0 +1,58 @@
+# Changelog
+
+## 4.0.0 - 2026-11-19
+
+First public release as Northstar.
+
+- Public repository files: a README for owners, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue forms (bug, skill suggestion), a pull request template, and a CI workflow that checks the skill and runs an install smoke test (hooks included) on Linux, macOS and Windows with Node 18 and 22.
+
+- Renamed to **Northstar**. The project copy lives in `.agents/skills/northstar/`, the Antigravity pointer is `.agents/rules/00-northstar.md`, and the hook and exclude markers say `northstar`. Projects: `workflows/update.md` step 1a moves an existing `project-os` install.
+- The PowerShell scripts are replaced by one dependency-free Node script, `scripts/cli.mjs` (Node 18+, Windows, macOS, Linux): `init`, `repair`, `link-skills`, `untrack`, `verify` (`--skill` for the master). `npx --yes --package github:ugurshelby/northstar northstar init` installs without a local copy. `repair` migrates old installs; `verify` flags leftovers of the old name. `package.json` carries the same version as `VERSION` (verify checks it). The install no longer copies the master's `.work/` or `design/vendor/`.
+
+- Owner layer (`references/12-owner-layer.md`):
+  - `.work/BRIEF.md` (template added) is the yardstick for every plan and "done", written at install from what exists plus at most six questions.
+  - Three autonomy levels (`guided`, `balanced`, `autonomous`) chosen by the owner and changeable in plain words, with hard limits that hold at every level.
+  - Plain-voice rules with a `tech_level` setting.
+  - Owner intents recognized in any language.
+  - Proof of done.
+  - A report order of result, proof, needs you, next.
+- New `pm` subagent: turns owner requests into brief entries and checks finished work against the brief.
+- `references/01-operating-model.md` §4 and §7 now defer to the owner layer; session start reads the brief and the owner settings.
+- Install gains an owner intake step (2a). The install report and the operate end-of-task step follow the owner layer.
+- Turkish words left the shipped commit-message ban list and `.gitignore` template; words in the owner's own language go to `owner.local.json` → `banned_terms`.
+- Rule files no longer contain Turkish trigger phrases; owner intents are recognized in any language. `state.json` defaults no longer assume a language.
+
+- Skill system (`references/11-skills.md`): external skills are proposed to the owner in plain language (jobs, how the skills work together, what the owner gains, how work changes), installed only after approval and pinned to a checked commit, then wired into the project's `AGENTS.md` ("Skills" table, flows, overrides), the rules each skill affects, `state.json` and `.work/DECISIONS.md`. Includes the review procedure, updates and removal.
+- New `catalog/`: vetted external skills with source, license, commit, status (`listed`, `scanned`, `reviewed`, `avoid`) and fit notes, plus `catalog/bundles.md` with skill sets per project type and phase. No third-party skill is shipped.
+- Design step installs design and motion skills from the catalog instead of copying vendored skills; `design/GUIDE.md` points to the catalog.
+- `state.json` gains `project.phase`, `agents`, `policies.autonomy`, `skills`; `design.kept_skills` becomes `design.skills`. Projects: rename the field on update.
+- Install workflow gains a skills step (4a); housekeeping runs `npx skills check`.
+- `skills-lock.json` is a kitchen file: added to the exclude block and the pre-commit hook.
+- The verify script checks `catalog/` paths and skips `.work/`, `.git/` and `node_modules/`.
+
+- Phase model (`references/13-phases.md`): idea, prototype, MVP, launch, maintain, each with an exit line and its own required gates (security, tests, tooling, performance, accessibility, monitoring, backups, legal, docs). The agent proposes phase moves and lists the catch-up work; the first public launch is a hard limit at every autonomy level. Includes prototype rules, a 12-point launch go/no-go checklist and phase inference for existing projects.
+- Phase wired into install intake, the end-of-task step, the "put it live" and new "phase" owner intents, `templates/AGENTS.md` (Phase line) and `templates/work/QUALITY.md` (`not needed yet`). Projects: on update, infer the phase (§6 there), add the Phase line to `AGENTS.md` and the new rows to `.work/QUALITY.md`.
+- Phase qualifiers in the older rules: foundations (`SKILL.md` rule 3, `02`), the security tier (`03` §4) and tests before fixes (`07` §1.7, the `AGENTS.md` worker line) apply from the MVP phase on. The session-start quality reminder skips `not needed yet` and `n/a` rows.
+- The whole skill is in English: the design library (14 docs), the security owner prompts and reminder line, the critic subagent prompt, the writing-voice examples and the `SKILL.md` triggers. Design docs no longer name private projects or real brands as examples; `colours/60-30-10-renk-kurali.md` is now `colours/60-30-10-colour-rule.md` and `trends/2026-design-trends-ui-uyarlama.md` is now `trends/2026-design-trends.md`. Projects: update links to the renamed docs.
+- Design library fixes: WCAG 2.2 AA throughout, Tailwind v3 and v4 colour token storage, safe areas through `env(safe-area-inset-*)`, contrast notes on the colour pairs, duplicate trios removed.
+- The nine design style docs (`design/library/design-styles/`) are rewritten as clean, consistent references: export artifacts, persona voice and unverifiable statistics removed, brand examples replaced by patterns, code samples fixed (fallbacks, reduced motion and reduced transparency, focus rings).
+
+## 3.1.0 - 2026-11-17
+
+- Frontend rules: platform first (native HTML and CSS before JS libraries) and Baseline status deciding whether a feature is used freely or as progressive enhancement (`references/02-architecture-performance.md` §4).
+- New `references/02-architecture-performance.md` §6, LLM features designed for cost: deterministic first, smallest model that passes an eval, label-only output for fixed-choice tasks, prompt caching, batch work, per-call logging.
+- New Layer 1 rule, tests before fixes (`references/07-quality-gates.md` §1.7); worker rule added to `templates/AGENTS.md`. Projects: add the worker line to their `AGENTS.md` on update.
+- New design library doc `design/library/design-techniques/scroll-motion-stack.md`: Lenis with ScrollTrigger, `useGSAP` in React, adopting ready-made effect components, and where not to use any of it.
+
+## 3.0.0 - 2026-11-05
+
+First release as a standalone skill. Replaces the earlier setup wizard (v2) and the per-project quality-gate runbooks.
+
+- Install, operate and update modes; the project copy specializes itself and records its state in `state.json`.
+- Kitchen files moved to a local `.work/` folder; `.gitignore` lists itself and tooling patterns live in `.git/info/exclude`.
+- Local `commit-msg` and `pre-commit` hooks replace committed hook managers.
+- Commit message, branch and identity rules for a clean public history.
+- Security tiers T0-T3 on top of the rule reference; security reference v2 with the new paths.
+- Quality gates (rules, tooling, adversarial review) folded into `references/07-quality-gates.md`.
+- Design step that writes a project design skill and prunes unused design material.
+- Stack profiles for Next.js + Supabase + Vercel, Vite SPA, Electron and Python.
