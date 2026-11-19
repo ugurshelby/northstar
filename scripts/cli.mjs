@@ -377,6 +377,25 @@ function verifySkill(check) {
   for (const name of fs.readdirSync(hooks)) {
     check(!fs.readFileSync(path.join(hooks, name)).includes(13), `LF line endings: templates/git/hooks/${name}`);
   }
+  // In the master's own repository, every shipped file must be tracked or addable
+  // (the kitchen exclude block matches AGENTS.md at any depth, templates included).
+  if (git(SKILL_ROOT, ["rev-parse", "--show-toplevel"])) {
+    const shipped = files
+      .map((f) => path.relative(SKILL_ROOT, f).split(path.sep).join("/"))
+      .filter((f) => roots.some((r) => f.startsWith(r + "/")) && !f.startsWith("design/vendor/"));
+    let ignored = "";
+    try {
+      ignored = execFileSync("git", ["-C", SKILL_ROOT, "check-ignore", "--stdin"], {
+        input: shipped.join("\n"),
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      ignored = ""; // exit code 1: nothing ignored
+    }
+    for (const f of ignored ? ignored.split("\n") : []) check(false, `shipped file is ignored by git: ${f} (add it with git add -f)`);
+    check(true, "no shipped file is ignored by git");
+  }
 }
 
 function verifyProject(project, isRepo, check) {
