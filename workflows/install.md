@@ -11,7 +11,7 @@ The owner's request to install (in any words) is the authorization for everythin
 
 ## 1. Deterministic setup
 
-Needs Node 18 or newer (the separate `npx skills` CLI used in step 4a needs a newer Node; `references/11-skills.md` §5). Run from wherever this skill folder currently is (or `npx --yes --package github:ugurshelby/northstar northstar init <project root>` without a local copy):
+Needs Node 18 or newer (the separate `npx skills` CLI used in step 4a needs a newer Node; `references/11-skills.md` §5). With the Claude Code plugin, `/northstar:install` runs this step. Otherwise run from wherever this skill folder currently is (or `npx --yes --package github:ugurshelby/northstar northstar init <project root>` without a local copy):
 ```
 node <skill folder>/scripts/cli.mjs init <project root>
 ```

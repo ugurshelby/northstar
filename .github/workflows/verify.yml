@@ -41,6 +41,8 @@ jobs:
           grep -q "northstar" "$demo/.git/hooks/pre-commit"
           test "$(grep -c '>>> northstar' "$demo/.git/info/exclude")" = 1
           test ! -e "$demo/.agents/skills/northstar/.work"
+          test ! -e "$demo/.agents/skills/northstar/commands"
+          test ! -e "$demo/.agents/skills/northstar/.github"
 
       - name: Hooks block kitchen files and AI trailers
         shell: bash

@@ -8,6 +8,7 @@
 //   node scripts/cli.mjs untrack [project]       untrack kitchen files that are already committed
 //   node scripts/cli.mjs verify [project]        check an installed project
 //   node scripts/cli.mjs verify --skill          check this skill itself
+//   node scripts/cli.mjs session-check [project] short notes for a Claude Code session start (plugin hook)
 //
 // The agent runs this first, then does the judgment work in workflows/install.md.
 // Safe to re-run: existing files are never overwritten, marker blocks are replaced.
@@ -162,11 +163,17 @@ function migrateLegacy(project) {
   step(`rule files still name the old path: the agent updates them in workflows/update.md`);
 }
 
+// What a project copy contains, whichever way the install runs (clone, npx or plugin).
+// Plugin folders, CI and community files stay in the master.
+const COPY_ENTRIES = [
+  "SKILL.md", "VERSION", "CHANGELOG.md", "LICENSE", "README.md", "package.json", "owner.example.json",
+  "catalog", "design", "references", "scripts", "security", "stacks", "templates", "workflows",
+];
+
 function copySkill(target) {
-  const skip = new Set([".git", ".gitignore", ".work", "node_modules", "owner.local.json"]);
   fs.mkdirSync(target, { recursive: true });
-  for (const entry of fs.readdirSync(SKILL_ROOT)) {
-    if (skip.has(entry)) continue;
+  for (const entry of COPY_ENTRIES) {
+    if (!exists(path.join(SKILL_ROOT, entry))) continue;
     fs.cpSync(path.join(SKILL_ROOT, entry), path.join(target, entry), {
       recursive: true,
       filter: (src) => !src.split(path.sep).join("/").includes("/design/vendor"),
@@ -362,7 +369,7 @@ function verifySkill(check) {
     for (const m of text.matchAll(/`(\.\.\/[^`\s]+\.md)`/g)) {
       check(exists(path.join(dir, m[1])), `${rel} -> path ${m[1]}`);
     }
-    check(!text.includes(LEGACY) || rel === "CHANGELOG.md" || ["workflows/update.md", "references/10-self-update.md"].includes(rel), `${rel} does not use the old name`);
+    check(!text.includes(LEGACY) || rel === "CHANGELOG.md" || ["workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
   }
   for (const file of files.filter((f) => f.endsWith(".json"))) {
     let ok = true;
@@ -377,12 +384,21 @@ function verifySkill(check) {
   for (const name of fs.readdirSync(hooks)) {
     check(!fs.readFileSync(path.join(hooks, name)).includes(13), `LF line endings: templates/git/hooks/${name}`);
   }
+  // Claude Code plugin: manifest, marketplace entry and owner commands.
+  const plugin = readJson(path.join(SKILL_ROOT, ".claude-plugin", "plugin.json"));
+  const market = readJson(path.join(SKILL_ROOT, ".claude-plugin", "marketplace.json"));
+  check(plugin.name === NAME && plugin.version === version, `plugin.json name and version match (${version})`);
+  check(market.plugins?.some((p) => p.name === NAME && p.source === "./"), "marketplace.json lists the plugin at ./");
+  for (const name of fs.readdirSync(path.join(SKILL_ROOT, "commands"))) {
+    const text = fs.readFileSync(path.join(SKILL_ROOT, "commands", name), "utf8");
+    check(/^---\r?\ndescription: \S/.test(text), `commands/${name} has a description`);
+  }
   // In the master's own repository, every shipped file must be tracked or addable
   // (the kitchen exclude block matches AGENTS.md at any depth, templates included).
   if (git(SKILL_ROOT, ["rev-parse", "--show-toplevel"])) {
     const shipped = files
       .map((f) => path.relative(SKILL_ROOT, f).split(path.sep).join("/"))
-      .filter((f) => roots.some((r) => f.startsWith(r + "/")) && !f.startsWith("design/vendor/"));
+      .filter((f) => [...roots, "commands", "hooks", ".claude-plugin"].some((r) => f.startsWith(r + "/")) && !f.startsWith("design/vendor/"));
     let ignored = "";
     try {
       ignored = execFileSync("git", ["-C", SKILL_ROOT, "check-ignore", "--stdin"], {
@@ -466,9 +482,52 @@ function verify(projectArg, skillOnly) {
   return 1;
 }
 
+// --- session check (Claude Code plugin SessionStart hook) -----------------------------
+
+const newer = (a, b) => {
+  const pa = String(a).split(".").map(Number);
+  const pb = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+};
+
+// Prints short notes for the agent's context; silent when there is nothing to say.
+// Never fails: a broken check must not block a session.
+function sessionCheck(projectArg) {
+  try {
+    const { project, isRepo } = resolveProject(projectArg || process.env.CLAUDE_PROJECT_DIR);
+    const copy = path.join(project, ".agents", "skills", NAME);
+    const repair = `node .agents/skills/${NAME}/scripts/cli.mjs repair`;
+    const notes = [];
+    if (exists(path.join(project, ".agents", "skills", LEGACY, "state.json"))) {
+      notes.push(`This project uses the old project-os install. Offer the owner the Northstar update (/northstar:update); it moves the install in place.`);
+    } else if (exists(path.join(copy, "state.json"))) {
+      const state = readJson(path.join(copy, "state.json"));
+      const master = fs.readFileSync(path.join(SKILL_ROOT, "VERSION"), "utf8").trim();
+      if (state.version && newer(master, state.version)) {
+        notes.push(`Northstar ${master} is available; this project runs ${state.version}. Mention it to the owner once and offer /northstar:update; do not block the task.`);
+      }
+      if (isRepo) {
+        const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+        const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
+        const hook = path.join(hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks"), "commit-msg");
+        const hookOk = exists(hook) && fs.readFileSync(hook, "utf8").includes(NAME);
+        const excludeOk = readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`));
+        if (!hookOk || !excludeOk) {
+          notes.push(`Local git hooks or ignore rules are missing in this clone. Run \`${repair}\` before the first git add.`);
+        }
+      }
+    }
+    if (notes.length) console.log(["Northstar:", ...notes.map((n) => `- ${n}`)].join("\n"));
+  } catch {
+    // stay silent
+  }
+  return 0;
+}
+
 // --- entry ---------------------------------------------------------------------------
 
-const USAGE = `usage: northstar <init|repair|link-skills|untrack|verify> [project] [--skill]`;
+const USAGE = `usage: northstar <init|repair|link-skills|untrack|verify|session-check> [project] [--skill]`;
 
 function main(argv) {
   const [command, ...rest] = argv;
@@ -500,6 +559,8 @@ function main(argv) {
     }
     case "verify":
       return verify(projectArg, flags.has("--skill"));
+    case "session-check":
+      return sessionCheck(projectArg);
     default:
       console.log(USAGE);
       return command ? 1 : 0;

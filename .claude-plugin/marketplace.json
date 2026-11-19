@@ -1,0 +1,12 @@
+{
+  "name": "northstar",
+  "description": "Northstar: an operating system for AI coding agents.",
+  "owner": { "name": "ugurshelby", "url": "https://github.com/ugurshelby" },
+  "plugins": [
+    {
+      "name": "northstar",
+      "source": "./",
+      "description": "Owner brief, autonomy levels, phases, quality and security gates, and vetted skills for any project."
+    }
+  ]
+}

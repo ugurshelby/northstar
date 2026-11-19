@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.0 - 2026-11-19
+
+- Claude Code plugin. The repository is also a plugin marketplace: `/plugin install northstar --marketplace ugurshelby/northstar`. The plugin loads Northstar as a skill and adds owner commands (`/northstar:install`, `status`, `add`, `ship`, `autonomy`, `skills`, `checkup`, `update`) and a session-start hook.
+- New `session-check` CLI command, run by the plugin hook: it notes, silently otherwise, when a clone lacks the local hooks or ignore rules, when a newer Northstar is available, or when the project still uses the old project-os install.
+- `SKILL.md` gains a mode row for being loaded from the plugin: it works through the project's copy and never installs unprompted.
+- Verify checks the plugin manifest, the marketplace entry and the command descriptions, and that `plugin.json` carries the same version as `VERSION`.
+
 ## 4.0.0 - 2026-11-19
 
 First public release as Northstar.

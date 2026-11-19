@@ -1,6 +1,6 @@
 {
   "name": "northstar",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "An operating system for AI coding agents: owner brief, autonomy levels, phases, quality gates, security tiers and vetted skills, installed into any project.",
   "license": "MIT",
   "private": true,
@@ -25,7 +25,11 @@
     "stacks",
     "templates",
     "workflows",
-    "owner.example.json"
+    "owner.example.json",
+    ".claude-plugin",
+    "commands",
+    "hooks",
+    "README.md"
   ],
   "scripts": {
     "verify": "node scripts/cli.mjs verify --skill"

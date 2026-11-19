@@ -3,7 +3,7 @@ name: northstar
 description: Project operating system for coding agents. Installs and runs a standard rule set, plan/log tracking, proportional security, git showcase hygiene and a project-specific design language in any repository, new or half-built. Use when the owner asks, in any language, to install or set up northstar, or hands over this folder or its repo; at the start of every session in a project that contains .agents/skills/northstar/state.json; and when the owner asks to update, audit or clean the project setup.
 ---
 
-<!-- northstar v4.0.0 -->
+<!-- northstar v4.1.0 -->
 # northstar
 
 One skill, three modes. Decide the mode first, then follow only that workflow.
@@ -15,7 +15,8 @@ One skill, three modes. Decide the mode first, then follow only that workflow.
 | `state.json` sits next to this file | OPERATE (normal work in an installed project) | `workflows/operate.md` |
 | No `state.json`, and this folder is inside a project (dropped at its root, cloned into it, or given as a repo URL) | INSTALL | `workflows/install.md` |
 | `state.json` exists but its `version` is lower than the upstream `VERSION`, or the owner asks to update the skill | UPDATE | `workflows/update.md` |
-| You are inside the master copy itself (no `state.json`, a `VERSION` file at the root, no project around it) | MASTER EDIT | `references/10-self-update.md` |
+| This file was loaded from the Northstar Claude Code plugin (its folder is the plugin cache, not part of the project) | Use the project's copy: `.agents/skills/northstar/state.json` present → OPERATE with that copy; `.agents/skills/project-os/` present → UPDATE (`/northstar:update`); neither → install only when the owner asks for it (`/northstar:install`), never unprompted in an unrelated task | the project copy's workflows |
+| You are inside the master copy itself (no `state.json`, a `VERSION` file at the root, no project around it, not loaded from the plugin) | MASTER EDIT | `references/10-self-update.md` |
 
 INSTALL ends by turning this copy into the project's own copy (`state.json` written, unused material pruned). Later sessions never install again; they operate.
 
@@ -44,10 +45,13 @@ design/                  GUIDE.md (selection) and library/ (design docs)
 catalog/                 vetted external skills: bundles per project type, sources, fit notes (links only)
 templates/               files the install writes into a project
 workflows/               install.md, operate.md, update.md
+commands/                owner commands for the Claude Code plugin
+hooks/                   plugin session-start check
+.claude-plugin/          plugin manifest and marketplace entry
 scripts/                 cli.mjs: init, repair, link-skills, untrack, verify (Node 18+, no dependencies)
 ```
 
-Agent entry points after install: Claude Code reads `CLAUDE.md` and `.claude/skills/northstar`. Antigravity reads `AGENTS.md`, `GEMINI.md`, `.agents/rules/` and `.agents/skills/northstar`. Other tools get a short pointer file to `AGENTS.md`. All of them are local only.
+Agent entry points after install: Claude Code reads `CLAUDE.md` and `.claude/skills/northstar`; with the Northstar plugin it also gets the owner commands (`/northstar:install`, `status`, `add`, `ship`, `autonomy`, `skills`, `checkup`, `update`) and a session-start check for missing hooks and updates. Antigravity reads `AGENTS.md`, `GEMINI.md`, `.agents/rules/` and `.agents/skills/northstar`. Other tools get a short pointer file to `AGENTS.md`. All of them are local only.
 
 ## 4. Talking to the owner
 

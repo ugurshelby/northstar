@@ -83,6 +83,31 @@ No stack traces, no "Postgres or SQLite?". Engineering choices are made, logged,
 
 Needs **Node 18+** and **git**. (Installing third-party skills through the `npx skills` CLI needs Node 22.20+.)
 
+### Claude Code plugin
+
+Inside Claude Code (2.1.275 or later):
+
+```
+/plugin install northstar --marketplace ugurshelby/northstar
+```
+
+Then open your project and run `/northstar:install`. The plugin adds owner commands and a session-start check that spots missing hooks and new versions:
+
+| Command | What it does |
+|---|---|
+| `/northstar:install` | Set up Northstar in this project |
+| `/northstar:status` | Where the project stands, in plain words |
+| `/northstar:add <what you want>` | Put a feature in the brief and build it |
+| `/northstar:ship` | Go/no-go check, then release |
+| `/northstar:autonomy [level]` | Show or change how independently the agent works |
+| `/northstar:skills` | Propose skills that would help this project |
+| `/northstar:checkup` | Routine check and clean-up |
+| `/northstar:update` | Update this project's copy to the plugin's version |
+
+On older Claude Code versions: `/plugin marketplace add ugurshelby/northstar`, then `/plugin install northstar@northstar`.
+
+### Any agent
+
 ```bash
 npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project
 ```
@@ -132,7 +157,10 @@ security/       rule reference with IDs, and a checklist
 stacks/         notes for Next.js + Supabase + Vercel, Vite SPA, Electron, Python
 design/         selection guide and design library
 templates/      files the install writes into a project
-scripts/        cli.mjs: init, repair, link-skills, untrack, verify
+scripts/        cli.mjs: init, repair, link-skills, untrack, verify, session-check
+commands/       Claude Code plugin owner commands
+hooks/          Claude Code plugin session-start check
+.claude-plugin/ plugin manifest and marketplace entry
 ```
 
 ## FAQ
