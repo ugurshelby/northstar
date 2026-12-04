@@ -58,3 +58,5 @@ When code changes, update or delete the comment above it in the same change. A w
 ## 3. Product copy
 
 UI text follows the project's design skill and copy language. Short, concrete, about the user's result, no engine jargon on the surface.
+
+For style-guided long-form copy, provide a short sample in the target language, the intended audience and a fact sheet. Check natural phrasing, voice and structure separately from factual accuracy. Verify direct quotations and factual claims against the supplied sources. When choosing a model for multilingual writing, evaluate a sample in each language.

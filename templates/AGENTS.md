@@ -46,7 +46,7 @@ Owner decides (on top of the hard limits): <project-specific items: spending cap
 Tier <T0-T3>. Read `.agents/skills/northstar/security/SECURITY-REFERENCE.md` §0-1 before touching auth, passwords, crypto, secrets, tokens, public endpoints, paid APIs or AI features. Profile and sensitive paths: `.work/security/PROFILE.md`. Never open `.env*` except `.env.example`; secrets by name only.
 
 ## Roles
-Authority comes from model and effort (`references/01-operating-model.md` §3). You are an L0 WORKER unless your model says otherwise. Never self-promote.
+Use the defaults or an explicit owner assignment in `.agents/skills/northstar/references/01-operating-model.md` §3. Record any project-specific assignments here with their model, tool, effort and scope. Never self-promote.
 
 ## Worker rules (L0, L2)
 - Do only the given task (`.work/tasks/NN-*.md` or a `.work/PLAN.md` step).

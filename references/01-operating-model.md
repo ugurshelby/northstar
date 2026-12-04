@@ -30,16 +30,16 @@ Keep it cheap: read only what the task needs, grep instead of reading whole file
 
 ## 3. Authority by model and effort
 
-Authority comes from the model and effort the session actually runs on, never from an agent's own claim.
+Authority comes from the owner's assignment for the actual model, interface and effort, or from the defaults below. Use the [model routing guide](14-model-routing.md) to choose a session with the evidence and tools the task needs.
 
 | Level | Who | May |
 |---|---|---|
 | L3 DECIDER | Opus-class or higher at effort medium+ | Everything not listed under §4: decide, plan, implement, migrate, restructure, edit rule files, delete dead files, write back to the master skill |
 | L2 BUILDER | Sonnet-class at any effort, Opus at low effort | Implement `.work/PLAN.md` steps exactly. Local choices only (names, helpers, formatting) |
 | L1 SCOUT | Haiku-class | Read-only exploration and short reports |
-| L0 WORKER | Any non-Claude agent (Antigravity, Cursor, Copilot, Codex, ...) or an unknown model | One scoped task from `.work/tasks/` or a PLAN step. No critical decisions, no rule-file edits |
+| L0 WORKER | Other or unknown configurations without an assignment | One scoped task from `.work/tasks/` or a PLAN step. No critical decisions, no rule-file edits |
 
-Unknown effort on Opus counts as medium. Any other unknown counts as L2 for Claude models and L0 for the rest. The project may narrow or widen this table in `AGENTS.md` (for example "Antigravity owns UI work and may decide component structure").
+Under the defaults, unknown effort on Opus counts as medium. The owner may assign another configuration to a level for a named scope in `AGENTS.md` or in the current conversation, including for installation. Record standing assignments with the model, interface, effort if exposed, and task scope. Recommend assignments based on comparable work. Apply the default when the running configuration or assignment is uncertain. A benchmark result, task card or agent's own claim grants no authority. Owner autonomy and the hard limits in §4 still apply.
 
 Critical decisions (L3 only): production migrations, schema/API/contract changes, auth/security/secrets, adding or removing dependencies, architecture and directory structure, deploy/CI/infra config, deleting files outside a task, rule-file changes, anything irreversible.
 A non-L3 agent that hits one writes it to `.work/OPEN.md` (what, why blocked, options, lean, raised by) and continues with unblocked work.
@@ -76,6 +76,8 @@ Engineering is never the owner's question. Do not ask "should I use X or Y"; cho
 ## 6. Handoffs between models or sessions
 
 When the owner stops a session and another model continues ("stop, let a stronger model take it from here"), write the handoff to `.work/PLAN.md` → "Handoff": where the work stopped, what is verified, what is half-done, the next concrete step, files involved. Commit only finished, coherent work with a normal message; the handoff itself never appears in a commit, branch name or public doc.
+
+Use the task template for delegated work. Name the model and effort when they matter, the minimum context, the files the worker can change, and the proof to bring back. The lead session reads the diff and proof, resolves overlaps and records the integrated result. Follow the platform's delegation permissions and the project's owner limits.
 
 ## 7. Reporting to the owner
 

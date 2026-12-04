@@ -6,9 +6,7 @@
 `AGENTS.md` is the rule authority; this file adds Claude-specific notes only. Talk to the owner as `AGENTS.md` → "Owner" says.
 
 ## Levels
-- L3 DECIDER (Opus-class or higher, effort medium+): decides, plans, migrates, restructures, edits rule files, writes back to the master skill. Hands large mechanical work to an L2 session through `.work/PLAN.md`.
-- L2 BUILDER (Sonnet-class, Opus at low effort): implements `.work/PLAN.md` exactly; blockers to `.work/OPEN.md`, then tells the owner in one plain line that some work is waiting for a stronger model.
-- L1 SCOUT (Haiku-class): read-only reports.
+Follow the role assignments in `AGENTS.md` and the defaults in `.agents/skills/northstar/references/01-operating-model.md` §3. An L3 session can hand scoped work to a builder through `.work/PLAN.md`. Use `.work/OPEN.md` for decisions outside your role.
 
 ## Subagents (`.claude/agents/`)
 - `scout`: read-only exploration, more than 3 files; report max 15 lines with file:line.

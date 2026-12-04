@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.2.0 - 2026-12-04
+
+- Model routing guide with blind v1 results for UI, writing and backend work, plus a reusable evaluation process. The operate workflow points to it for model selection, task cards and independent review.
+- Role assignments can name any supported model and tool for a defined scope. The default role table remains the fallback. Projects: use the Roles section in the new AGENTS template, remove conflicting fixed levels from tool-specific pointers, and add the handoff fields to the task template as a targeted edit.
+- Quality and design guidance covers upstream data failures, separate HTTP and core evidence, and separate acceptance checks for reference fidelity and interaction. Writing guidance adds language-specific sample checks for long-form copy.
+- Master verification checks the shipped Northstar files and repository documentation. Local folders alongside the skill are outside this check.
+
 ## 4.1.0 - 2026-11-19
 
 - Claude Code plugin. The repository is also a plugin marketplace: `/plugin install northstar --marketplace ugurshelby/northstar`. The plugin loads Northstar as a skill and adds owner commands (`/northstar:install`, `status`, `add`, `ship`, `autonomy`, `skills`, `checkup`, `update`) and a session-start hook.

@@ -69,6 +69,10 @@ No stack traces, no "Postgres or SQLite?". Engineering choices are made, logged,
 - Non-negotiables for every change (fail closed, validated boundaries, no silent failures, tests before fixes), deterministic tooling, and a zero-context adversarial reviewer for risky paths.
 - **Security tiers** from a public static site to regulated data: secrets and personal data get strict handling, public data does not get pointless encryption.
 
+**Model choice and handoffs** ([model routing guide](references/14-model-routing.md))
+- Choose models by task and verified results. Use scoped task cards and a lead session to integrate work across tools.
+- See what a blind comparison found on writing, interactive UI and backend work, and how to run a small comparison for your own project.
+
 **Skills, by proposal** ([catalog](catalog/README.md), [references/11-skills.md](references/11-skills.md))
 - Close to 40 third-party skill sources, each with license, purpose, fit notes and the commit it was checked at. Bundles per project type explain which skills work together and what you gain.
 - Northstar ships none of them. The agent proposes a short list in plain words, installs only what you approve, pins it, and writes into the rules how this project uses it.
@@ -118,7 +122,7 @@ Or clone this repository and run:
 node scripts/cli.mjs init path/to/your-project
 ```
 
-Then open the project in your coding agent and say **"install Northstar"**, in any language. Use a strong model for the install; any model can work inside the rules afterwards.
+Then open the project in your coding agent and say **"install Northstar"**, in any language. Use a model qualified for the setup under the [operating model](references/01-operating-model.md). Assign later work by scope and task fit.
 
 After cloning an installed project on another machine (ignore rules and hooks are local by design):
 
@@ -150,7 +154,7 @@ None of it is committed. Your repository keeps only your product.
 
 ```
 SKILL.md        entry point: picks install, operate or update mode
-references/     the rules, one topic per file (01-13)
+references/     the rules, one topic per file (01-14)
 workflows/      install, operate, update
 catalog/        vetted external skills: links, install and fit notes
 security/       rule reference with IDs, and a checklist

@@ -65,7 +65,7 @@ At every level the agent makes the engineering decisions itself: structure, libr
 
 Scoped levels are fine ("decide UI on your own, always ask me about pricing"); they are written to `AGENTS.md` → "Owner decides".
 
-**Two separate dials.** Autonomy is how much the owner delegates. The L0-L3 level in `references/01-operating-model.md` §3 is what a given model may do. The agent always follows the narrower of the two.
+**Two separate dials.** Autonomy is how much the owner delegates. The L0-L3 level in `references/01-operating-model.md` §3 sets what the current session may do under an owner assignment or the default role. The agent always follows the narrower of the two.
 
 **Owner not available.** Blocked questions go to `.work/OPEN.md`; unblocked work continues. The next report starts with what is waiting.
 

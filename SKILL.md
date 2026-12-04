@@ -3,7 +3,7 @@ name: northstar
 description: Project operating system for coding agents. Installs and runs a standard rule set, plan/log tracking, proportional security, git showcase hygiene and a project-specific design language in any repository, new or half-built. Use when the owner asks, in any language, to install or set up northstar, or hands over this folder or its repo; at the start of every session in a project that contains .agents/skills/northstar/state.json; and when the owner asks to update, audit or clean the project setup.
 ---
 
-<!-- northstar v4.1.0 -->
+<!-- northstar v4.2.0 -->
 # northstar
 
 One skill, three modes. Decide the mode first, then follow only that workflow.
@@ -38,7 +38,7 @@ INSTALL ends by turning this copy into the project's own copy (`state.json` writ
 ```
 SKILL.md                 this file (entry point for every agent)
 VERSION                  current version of the master copy
-references/              the rules, one topic per file (01-13)
+references/              the rules, one topic per file (01-14)
 stacks/                  stack profiles: architecture, perf and security notes per stack
 security/                SECURITY-REFERENCE.md (rule IDs) and CHECKLIST.md
 design/                  GUIDE.md (selection) and library/ (design docs)

@@ -1,6 +1,6 @@
 # Workflow: INSTALL
 
-For a new project or one adopted halfway. Run by an L3 session (Opus-class, effort medium or higher). An L2 or L0 agent that is asked to install stops and tells the owner, in the owner's language, that the install needs a stronger model (Opus-class or higher).
+For a new project or one adopted halfway. Run the guided installation in a session that qualifies for L3 under `references/01-operating-model.md` §3. The owner can designate a model and tool with experience on comparable projects for this scope. If the session lacks that authority, tell the owner in their language what the install needs and stop.
 
 The owner's request to install (in any words) is the authorization for everything below, including restructuring kitchen files and deleting superseded rule files, unused design material and dead docs. It is not authorization to change application behavior, rewrite git history, push, or touch anything outside this project.
 

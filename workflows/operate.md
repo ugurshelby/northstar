@@ -13,6 +13,8 @@ Every session in an installed project.
 
 Follow the rules in `SKILL.md` §2 and the project's `AGENTS.md`. Owner requests are read as intents (`references/12-owner-layer.md` §5); a new feature first goes into the brief, then the plan. Ask the owner only what the autonomy level requires. The loop: plan if multi-step, small coherent commits, fast gates after each step, docs updated in the same change, log measured facts.
 
+When choosing a model, assigning a scoped task, or setting up an independent review, follow `references/14-model-routing.md`. Keep one lead session responsible for acceptance and integration.
+
 ## 3. End of a task
 
 - Fast gates green; slow gates queued in CI or noted as not run.

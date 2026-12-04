@@ -32,4 +32,6 @@ Sources:
 - No raw colour, spacing or font values in components; tokens only.
 - Every component defines default, hover/focus, active, disabled, loading, empty and error states where they apply.
 - Run the project's UI audit (viewports, contrast, reduced motion, touch targets) before calling a UI change done.
+- For a reference-driven component, specify which geometry, spacing, hierarchy, colour and lighting the reference defines. Write the interaction requirements separately, including input states, drag tracking, limits, release and keyboard behavior where applicable.
+- Compare the result with the reference at the intended viewports and use the component in a browser. Check touch on a suitable device when touch behavior matters and report device coverage with the result. When comparing variants, judge reference fidelity, visual quality, interaction and responsiveness independently.
 - When the design language changes, update the design skill in the same change.

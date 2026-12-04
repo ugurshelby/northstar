@@ -40,3 +40,12 @@ Done means measured. Before saying a change is done:
 - report each command with its result (pass/fail counts, exit code) and say plainly what was not run and why.
 
 Fast checks run locally. Full suite, production build and long audits run in CI or the preview deploy when they take longer than about a minute; read the failures from there.
+
+## 5. Checks for API-backed data
+
+Choose cases that match the contract and failure modes of the service. A passing fixture suite establishes coverage for the inputs it exercises.
+
+- Test a valid empty result separately from a malformed success response, a short page with more data, and an empty page before the advertised end. Follow the provider's continuation rule and verify retry behavior and that failed or incomplete reads leave the cache consistent.
+- Include partially published data, event ordering and ties when they affect the result. Use an exact representation at the precision the contract requires and verify how missing fields affect calculations.
+- Exercise both the calculation and the normal HTTP entry point. Inject upstream responses and time where it helps. Check that importing the entry module is safe when callers need to construct the server in a test or host process.
+- Verify that client errors preserve the public error contract and keep upstream URLs and internal details in appropriately redacted logs. Record fixture, local integration and live checks as separate evidence.

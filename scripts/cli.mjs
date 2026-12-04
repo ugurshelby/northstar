@@ -349,8 +349,14 @@ function verifySkill(check) {
   check(readJson(path.join(SKILL_ROOT, "package.json")).version === version, `package.json version matches VERSION ${version}`);
 
   const roots = ["references", "stacks", "security", "design", "catalog", "templates", "workflows", "scripts"];
+  const masterEntries = new Set([
+    ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks",
+    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md",
+  ]);
   const skipDir = (p) => /[\\/](design[\\/]vendor|\.work|\.git|node_modules)$/.test(p);
-  const files = walk(SKILL_ROOT, skipDir);
+  const files = walk(SKILL_ROOT, (file) =>
+    skipDir(file) || (path.dirname(file) === SKILL_ROOT && !masterEntries.has(path.basename(file))),
+  );
   const backticked = new RegExp("`(?:\\.agents/skills/" + NAME + "/)?((?:" + roots.join("|") + ")/[^`\\s]*)", "g");
   for (const file of files.filter((f) => f.endsWith(".md"))) {
     const text = fs.readFileSync(file, "utf8");
