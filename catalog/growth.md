@@ -2,7 +2,7 @@
 
 For owners who think in products, users and launches. These skills help the agent turn a vision into specs and get the finished product in front of people. Most are useful from the launch phase on; the product-management ones help at the idea phase.
 
-All entries checked 2026-11-17.
+All entries checked 2026-11-17 unless an entry notes otherwise.
 
 ---
 
@@ -49,3 +49,16 @@ All entries checked 2026-11-17.
 - **What:** removes the typical signs of AI-generated writing from text. It is one instruction file with no scripts.
 - **Suggest:** for public copy: landing pages, README, release notes, emails.
 - **Fit:** supports Northstar's writing-voice rule. Use it on public text only, never on code or commit history.
+
+### cursor/plugins: `unslop` (pstack)
+[github.com/cursor/plugins/pstack/skills/unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) · MIT (pstack manifest) · commit `ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108` · checked 2026-12-16 · status: `scanned`
+
+- **What:** a 40-line list of 30 numbered rules for cutting AI tells from text (filler, "not just X but Y", forced triplets, vague attributions, abstract metaphor nouns, hedges, generic conclusions). One instruction file, no scripts. It never loads on its own: `disable-model-invocation` makes it a manual `/unslop` pass.
+- **Suggest:** a light, fast last pass on short public text (README sections, release notes, store and social captions from `appshot`) where `humanizer` is more than the job needs. Pick one of the two per project.
+- **Fit:**
+  - Install it pinned to the checked commit with `npx skills add cursor/plugins@ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108 --skill unslop -a <agent> -y`.
+  - Rule 13 bans dashes and parentheses outright and rule 24 allows one hedge, "may". Where the project's voice or language disagrees, `AGENTS.md` → "Skills" overrides those rules; the project text-language skill wins.
+  - Its rules on abstract metaphor nouns, single hedges and generic closing sentences are adopted in `references/05-writing-voice.md` §1, so projects without the skill get them too.
+
+### Not listed: theclaymethod/unslop
+Checked 2026-12-16 at `0f4a07f5ca8b`. Larger rewrite, cleanup and voice-mimic skill with Python scanners. Left out for now: the repository has no license file (only a frontmatter "MIT"), and its own published benchmark result is "no-ship" on precision and collateral damage. Revisit when both change.

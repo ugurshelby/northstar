@@ -2,7 +2,7 @@
 
 Official skills from the teams that build the tools. Suggest one only when the project uses that tool; the stack decides, not popularity. Northstar's `stacks/*.md` profiles stay the authority for architecture and security; these skills add current API details the agent may not know.
 
-All entries checked 2026-11-17. "Scanned" lists the skills whose files were checked at the commit shown (see [README](README.md)).
+All entries checked 2026-11-17 unless an entry notes otherwise. "Scanned" lists the skills whose files were checked at the commit shown (see [README](README.md)).
 
 | Repository | License | Stars | Commit | Suggest when the project uses | Scanned skills |
 |---|---|---|---|---|---|
@@ -26,3 +26,19 @@ Notes from the scan:
 - **Missing licenses:** rows with no license file are fine to install from the source and to link to, but no text may be copied into Northstar.
 - **Remotion** has its own license terms for companies; point the owner to them before suggesting it for commercial work.
 - **Paid services:** for Stripe, Resend, Sentry and similar, signing up and choosing a plan are owner decisions. The agent suggests; the owner decides.
+
+## Games
+
+### patch-gg/pixelfx: `pixelfx`
+[github.com/patch-gg/pixelfx](https://github.com/patch-gg/pixelfx) · MIT · commit `5294518ce7c7` · checked 2026-12-16 · status: `scanned`
+
+- **What:** a library of 244 pixel-art effects and character animations written as code (fire, explosions, magic, weather, UI, pickups, hits with wind-up and freeze), plus a skill that drafts new ones in a render, look, refine loop. Effects play live in canvas or WebGL games or export as sprite sheets with Aseprite-style JSON for Godot, Unity, Phaser and most engines. Node 18, no runtime dependencies.
+- **Suggest:** browser or 2D games, game jams, and any project that wants pixel-art juice (a coin sparkle, a hit effect, a loading animation in a retro UI).
+- **Scan notes:**
+  - The skill tells the agent to `git clone` the library next to the project; its tools then run with Node only.
+  - Section 5 of its `SKILL.md` offers to publish the game on the publisher's platform (Patch) and, with the user's OK, to install that platform's CLI globally (`npm i -g`) or by piping a remote install script to the shell.
+- **Fit (write these into `AGENTS.md` → "Skills" when installing):**
+  - Section 5 does not apply: no publishing offers, no global CLI, no remote install scripts. Publishing a game anywhere is an owner decision made outside the skill.
+  - The library checkout lives outside the project tree or under `.work/`; only the effect files the game actually uses are copied into the source, with the MIT notice.
+  - Its `records/` renders and contact sheets are kitchen material, never committed.
+  - Its rule against recreating a specific game's sprites, characters or logos stays in force.

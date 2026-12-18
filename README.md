@@ -1,30 +1,33 @@
 # Northstar
 
-**You set the direction. Your coding agent does the work, safely, and tells you what changed in plain words.**
+**A workflow kit for AI coding agents.**
 
 [![verify](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml/badge.svg)](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Northstar is an operating system for AI coding agents. It installs into a project, new or half-built, and shapes itself around it. From then on the agent works from your brief, at the level of independence you chose, inside quality and security gates that fit the project's stage. It works with Claude Code, Codex, Cursor, Antigravity, Copilot and any other tool that reads `AGENTS.md`.
+Install Northstar into a new or existing codebase. It gives your agent a project brief, persistent rules, and checks it must run before reporting a task complete. You choose which decisions the agent can make and how technical its updates should be.
 
-It is built for people who lead a product rather than write every line: founders, product people, designers, and developers who would rather review outcomes than babysit prompts.
+Use it with Claude Code, Codex, Cursor, Antigravity, Copilot, or another tool that reads `AGENTS.md`. It is built for solo builders and teams who want their decisions, tests and handoffs to survive a new agent session.
 
----
+[Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Contributing](#contributing)
 
-## Why
+## What Northstar adds
 
-Coding agents are fast, but left alone they drift. They forget yesterday's decisions, ask you engineering questions you should not have to answer, call untested work "done", commit their plans and tooling to your repo, and install whatever skill a blog post recommended.
+- **Rules that survive the next session.** Installation discovers the project's stack and commands, then writes project-specific `AGENTS.md` rules and a local brief, plan and decision log.
+- **Proof with every delivery.** The agent reports what changed and cites the checks that ran, a screenshot or a working preview. The project's phase sets the required level of testing and review.
+- **A catalog of external skills.** Entries explain where a skill fits, its license and how far it has been reviewed. Northstar records approved installations at specific revisions.
+- **Design and model guidance.** Use the design library for project UI rules. Load short session rules for the model in use and consult the dated evidence when selecting a model. [Design guide](design/GUIDE.md) · [Model profiles](models/README.md)
 
-Northstar gives the agent what a good team lead would:
+## Benchmarks
 
-| Without it | With Northstar |
-|---|---|
-| Rules scattered over chat history and half-remembered prompts | One rule system per project, written into `AGENTS.md` from the real code |
-| "Should I use X or Y?" on every technical detail | The agent makes engineering calls itself and asks you only what is yours to decide |
-| "Done!" with nothing to show | Done means proof: a screenshot or preview link, or the checks that ran |
-| The same rigor for a weekend prototype and a public launch | Gates that follow the phase: fast while exploring, strict before going live |
-| Plans, logs and agent files leaking into the repo | A clean public history; the agent's notes stay in a local `.work/` folder |
-| Random third-party skills with unknown scripts | A vetted catalog; the agent proposes, you approve, installs are pinned |
+Northstar's first blind evaluation produced **49 outputs across seven models**. It covered writing, an interactive thermostat and a Formula 1 data service. Here are two thermostat outputs from the same written brief.
+
+| GPT-6.2 Astra | Claude Opus 5.5 |
+| --- | --- |
+| ![Light thermostat with a dark dial and orange temperature ticks](https://raw.githubusercontent.com/ugurshelby/northstar/main/modules/showcase-arena/assets/thermostat-gpt-6.2-astra.png) | ![Dark thermostat with an illuminated orange dial](https://raw.githubusercontent.com/ugurshelby/northstar/main/modules/showcase-arena/assets/thermostat-opus-5.5.png) |
+| Led blind judging for design and minimalism. | Led for physical feel and interaction, and for smoothness and mobile use. |
+
+[Thermostat test conditions](https://github.com/ugurshelby/northstar/blob/main/modules/showcase-arena/README.md) · [Evaluation method and findings](references/14-model-routing.md#3-what-the-v1-benchmark-showed)
 
 ## How it works
 
@@ -51,41 +54,11 @@ flowchart LR
 >
 > **Agent:** The waitlist works on the preview. Proof: the preview link, and I joined with a test address and received the confirmation. Needs you: the email service's free plan covers us for now; I recommend staying on it until we have real traffic. Next: the pricing section.
 
-No stack traces, no "Postgres or SQLite?". Engineering choices are made, logged, and explained when you ask.
-
-## Features
-
-**Owner layer** ([references/12-owner-layer.md](references/12-owner-layer.md))
-- A one-page **brief** with "done when" lines written from the user's side; every plan and every "done" is checked against it.
-- Three **autonomy levels**: *guided* (check with me), *balanced* (handle the details, ask me the big things), *autonomous* (run with it). Change it in your own words at any time, or scope it: "decide the UI yourself, always ask me about pricing".
-- **Hard limits** that hold at every level: spending money, creating or deleting accounts, deleting user data, going public for the first time, legal and privacy choices, installing skills.
-- **Plain voice**: result first, bad news first, no jargon, decisions offered as at most three options with the recommended one first.
-
-**Phases** ([references/13-phases.md](references/13-phases.md))
-- Idea → prototype → MVP → launch → maintain, each with a clear exit line and its own required checks.
-- A 12-point go/no-go **launch checklist**, and a shorter one for routine releases.
-
-**Quality and security** ([quality gates](references/07-quality-gates.md), [proportional security](references/03-security.md), [security reference](security/SECURITY-REFERENCE.md))
-- Non-negotiables for every change (fail closed, validated boundaries, no silent failures, tests before fixes), deterministic tooling, and a zero-context adversarial reviewer for risky paths.
-- **Security tiers** from a public static site to regulated data: secrets and personal data get strict handling, public data does not get pointless encryption.
-
-**Model choice and handoffs** ([model routing guide](references/14-model-routing.md))
-- Choose models by task and verified results. Use scoped task cards and a lead session to integrate work across tools.
-- See what a blind comparison found on writing, interactive UI and backend work, and how to run a small comparison for your own project.
-
-**Skills, by proposal** ([catalog](catalog/README.md), [references/11-skills.md](references/11-skills.md))
-- Close to 40 third-party skill sources, each with license, purpose, fit notes and the commit it was checked at. Bundles per project type explain which skills work together and what you gain.
-- Northstar ships none of them. The agent proposes a short list in plain words, installs only what you approve, pins it, and writes into the rules how this project uses it.
-
-**Clean repository** ([references/04-git-showcase.md](references/04-git-showcase.md))
-- `.gitignore` lists itself, agent files are excluded locally, and local hooks block tooling files, likely secrets and AI trailers in commit messages. Your history reads like an engineer wrote it.
-
-**Design** ([design/GUIDE.md](design/GUIDE.md))
-- A design library (principles, UX laws, platform rules, colour, type, nine style references) and, for UI projects, a project-specific design skill written at install.
+See the [owner controls](references/12-owner-layer.md), [project phases](references/13-phases.md), [quality rules](references/07-quality-gates.md) and [skill catalog](catalog/README.md) for the full rules.
 
 ## Quick start
 
-Needs **Node 18+** and **git**. (Installing third-party skills through the `npx skills` CLI needs Node 22.20+.)
+Needs **Node 18+** and **git**. (Installing third-party skills through the `npx skills` CLI needs Node 22.20+. Northstar's built-in `appshot` skill needs **Node 22+** and a Chromium-based browser: Chrome, Chromium or Edge.)
 
 ### Claude Code plugin
 
@@ -107,6 +80,7 @@ Then open your project and run `/northstar:install`. The plugin adds owner comma
 | `/northstar:skills` | Propose skills that would help this project |
 | `/northstar:checkup` | Routine check and clean-up |
 | `/northstar:update` | Update this project's copy to the plugin's version |
+| `/northstar:appshot` | Create store, README, social and ad images from real product screenshots |
 
 On older Claude Code versions: `/plugin marketplace add ugurshelby/northstar`, then `/plugin install northstar@northstar`.
 
@@ -152,15 +126,19 @@ None of it is committed. Your repository keeps only your product.
 
 ## Repository map
 
+The [module map](https://github.com/ugurshelby/northstar/blob/main/modules/README.md) links the rules, research and examples. The [project directory map](https://github.com/ugurshelby/northstar/blob/main/PROJECT-MAP.md) lists source files in Turkish.
+
 ```
 SKILL.md        entry point: picks install, operate or update mode
 references/     the rules, one topic per file (01-14)
 workflows/      install, operate, update
 catalog/        vetted external skills: links, install and fit notes
+models/         dated model profiles and session rules
 security/       rule reference with IDs, and a checklist
 stacks/         notes for Next.js + Supabase + Vercel, Vite SPA, Electron, Python
 design/         selection guide and design library
 templates/      files the install writes into a project
+skills/         first-party skills: appshot (store, README, social and ad images)
 scripts/        cli.mjs: init, repair, link-skills, untrack, verify, session-check
 commands/       Claude Code plugin owner commands
 hooks/          Claude Code plugin session-start check
@@ -179,7 +157,9 @@ hooks/          Claude Code plugin session-start check
 
 ## Contributing
 
-Ideas, skill suggestions and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Ideas, skill suggestions and fixes are welcome: see [CONTRIBUTING.md](https://github.com/ugurshelby/northstar/blob/main/CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](https://github.com/ugurshelby/northstar/blob/main/SECURITY.md).
+
+The [maintenance plan](https://github.com/ugurshelby/northstar/blob/main/MAINTENANCE.md) describes the planned pipeline from Grok Bot research to source-checked pull requests and automatic merge after CI.
 
 ## License
 

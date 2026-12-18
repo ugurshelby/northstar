@@ -8,11 +8,11 @@ Northstar ships no third-party skills. This catalog points to them: what each on
 |---|---|
 | [bundles.md](bundles.md) | Start here: which skills go together for each kind of project and phase, and what the owner gains |
 | [workflow.md](workflow.md) | Planning, specs, TDD, debugging, code review, context and token use |
-| [design.md](design.md) | Visual direction, UI systems, motion and animation |
+| [design.md](design.md) | Visual direction, UI systems, brand and identity, motion and animation |
 | [quality.md](quality.md) | Browser and end-to-end testing, web performance, accessibility, SEO basics |
 | [security.md](security.md) | Security audits and static analysis |
-| [platforms.md](platforms.md) | Frameworks and services: React/Next.js, Supabase, Stripe, email, Cloudflare, Sentry, mobile, infrastructure |
-| [growth.md](growth.md) | Product management, marketing, copywriting, SEO for growth |
+| [platforms.md](platforms.md) | Frameworks, services and games: React/Next.js, Supabase, Stripe, email, Cloudflare, Sentry, mobile, infrastructure, pixel-art effects |
+| [growth.md](growth.md) | Product management, marketing, copywriting, writing cleanup, SEO for growth |
 | [directories.md](directories.md) | Curated lists for finding skills that are not in this catalog |
 
 ## Entry fields

@@ -4,7 +4,7 @@ The project design skill that Northstar writes at install is always the authorit
 
 **One aesthetic direction at a time.** `taste-skill`, `ui-ux-pro-max` and `frontend-design` each carry a point of view about fonts, colour and layout, and they disagree. Pick one, or none when the project already has its own language. Motion, review and library-picking skills combine with any direction.
 
-All entries checked 2026-11-17.
+All entries checked 2026-11-17 unless an entry notes otherwise.
 
 ---
 
@@ -61,6 +61,24 @@ All entries checked 2026-11-17.
 [stitch-skills](https://github.com/google-labs-code/stitch-skills) (Apache-2.0, ~10k stars) · [mcp-server-guide](https://github.com/figma/mcp-server-guide) (no license file, ~2k stars) · status: `listed`
 
 - **Suggest:** only when the owner or a designer works in Google Stitch or Figma. These skills turn designs from those tools into code through each tool's MCP server.
+
+## Brand and identity
+
+### kaankiziltug/logo-design-skill: `logo-design`
+[github.com/kaankiziltug/logo-design-skill](https://github.com/kaankiziltug/logo-design-skill) · MIT (code and text; the logo library is excluded) · commit `9e92d677c1c4` · checked 2026-12-16 · status: `scanned`
+
+- **What:** logo design from brief to production files: discovery, 8 to 12 one-line concepts, three built as geometric SVG, tests at 16 px, one colour and reversed, a concept sheet, then (after the owner picks) lockups, colour, favicon, app icon and web icon set, a presentation board and a one-page usage guide. Also critique, redesign and icon export from an existing mark.
+- **Suggest:** a new product without a mark, an app that needs its icon and favicon set, a rebrand, or a critique of an existing logo. Before `appshot` store and README images, so they carry the final mark and colours.
+- **Scan notes:**
+  - Nine dependency-free Python scripts; no network calls. `render_png.py` runs local renderers only (cairosvg, rsvg-convert, Inkscape, headless Chrome or Quick Look).
+  - The repository's `tools/traffic` scripts are maintainer tools outside the skill folder and are not installed.
+  - The skill folder is about 14 MB: a library of 1,432 real company logos, searched by script, not loaded into context. Its SVG files were not scanned.
+- **Fit:**
+  - The library logos are other companies' trademarks (`TRADEMARKS.md`): study only, never copied, traced or shipped, and the skill folder never enters the project's git history.
+  - Its concept checkpoint matches Northstar's owner layer: the owner picks a direction before the kit is built. Keep it.
+  - Trademark clearance is the owner's job; the agent says so with the concepts.
+  - Colours and fonts chosen here go into the project design skill, which stays the authority.
+  - Windows: the scripts need `python` or `py -3` where `python3` is the Store stub.
 
 ## Motion and animation
 

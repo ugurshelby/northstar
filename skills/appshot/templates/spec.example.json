@@ -1,0 +1,30 @@
+{
+  "out": "out",
+  "presets": ["app-store-iphone-6.3", "app-store-iphone-6.9", "play-phone", "readme-hero", "instagram-portrait"],
+  "device": "iphone",
+  "theme": {
+    "background": "radial-gradient(120% 80% at 50% 0%, #1e3a8a 0%, #0b1020 70%)",
+    "text": "#ffffff",
+    "muted": "rgba(255,255,255,.74)",
+    "accent": "#60a5fa",
+    "accentText": "#0b1020",
+    "font": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  },
+  "slides": [
+    { "id": "main-benefit", "layout": "hero", "eyebrow": "Daily water", "headline": "Know how much\nyou *drank today*", "image": "captures/{locale}/home.png" },
+    { "id": "key-detail", "layout": "zoom", "headline": "See the goal *at a glance*", "image": "captures/{locale}/home.png", "zoom": [0, 0.09, 1, 0.17] },
+    { "id": "variants", "layout": "duo", "headline": "Easy on the eyes,\n*day or night*", "images": ["captures/{locale}/home.png", "captures/{locale}/home-dark.png"] },
+    { "id": "more", "layout": "plain", "device": "browser", "url": "app.example.com", "headline": "Also in your browser", "image": "captures/{locale}/desktop.png" }
+  ],
+  "locales": {
+    "en": {},
+    "tr": {
+      "slides": {
+        "main-benefit": { "eyebrow": "Günlük su", "headline": "Bugün ne kadar\n*su içtiğini* bil" },
+        "key-detail": { "headline": "Hedefini *tek bakışta* gör" },
+        "variants": { "headline": "Gündüz de gece de\n*göz yormaz*" },
+        "more": { "headline": "Tarayıcında da çalışır" }
+      }
+    }
+  }
+}

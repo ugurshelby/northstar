@@ -167,7 +167,7 @@ function migrateLegacy(project) {
 // Plugin folders, CI and community files stay in the master.
 const COPY_ENTRIES = [
   "SKILL.md", "VERSION", "CHANGELOG.md", "LICENSE", "README.md", "package.json", "owner.example.json",
-  "catalog", "design", "references", "scripts", "security", "stacks", "templates", "workflows",
+  "catalog", "design", "models", "references", "scripts", "security", "skills", "stacks", "templates", "workflows",
 ];
 
 function copySkill(target) {
@@ -197,6 +197,9 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
       throw new Error(`${NAME} is already installed here. Use workflows/update.md for a new version, or "repair".`);
     }
     copySkill(target);
+    if (!exists(path.join(target, "skills", "appshot", "SKILL.md"))) {
+      throw new Error(`install incomplete: missing skills/appshot/SKILL.md in .agents/skills/${NAME}`);
+    }
     step(`copied the skill to .agents/skills/${NAME}`);
     const carrier = realOrEmpty(SKILL_ROOT);
     if (carrier.startsWith(project + path.sep) && carrier !== realOrEmpty(target)) {
@@ -348,34 +351,39 @@ function verifySkill(check) {
   check(skill.includes(`${NAME} v${version}`), `SKILL.md marker matches VERSION ${version}`);
   check(readJson(path.join(SKILL_ROOT, "package.json")).version === version, `package.json version matches VERSION ${version}`);
 
-  const roots = ["references", "stacks", "security", "design", "catalog", "templates", "workflows", "scripts"];
+  const roots = ["references", "stacks", "security", "design", "catalog", "models", "templates", "workflows", "scripts", "skills", "modules"];
   const masterEntries = new Set([
     ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks",
-    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md",
+    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md", "PROJECT-MAP.md", "modules",
   ]);
-  const skipDir = (p) => /[\\/](design[\\/]vendor|\.work|\.git|node_modules)$/.test(p);
+  const skipDir = (p) => /[\\/](design[\\/]vendor|modules[\\/][^\\/]+[\\/]inbox|\.work|\.git|node_modules)$/.test(p);
   const files = walk(SKILL_ROOT, (file) =>
     skipDir(file) || (path.dirname(file) === SKILL_ROOT && !masterEntries.has(path.basename(file))),
   );
-  const backticked = new RegExp("`(?:\\.agents/skills/" + NAME + "/)?((?:" + roots.join("|") + ")/[^`\\s]*)", "g");
+  const backticked = new RegExp("`(\\.agents/skills/" + NAME + "/)?((?:" + roots.join("|") + ")/[^`\\s]*)", "g");
   for (const file of files.filter((f) => f.endsWith(".md"))) {
     const text = fs.readFileSync(file, "utf8");
     const rel = path.relative(SKILL_ROOT, file).split(path.sep).join("/");
     const dir = path.dirname(file);
+    const skillMatch = rel.match(/^skills\/([^/]+)\//);
+    const skillDir = skillMatch ? path.join(SKILL_ROOT, "skills", skillMatch[1]) : null;
     for (const m of text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
       const t = m[1];
       if (/^(https?:|mailto:)/.test(t) || t.includes("<")) continue;
       check(exists(path.join(dir, t)), `${rel} -> link ${t}`);
     }
     for (const m of text.matchAll(backticked)) {
-      const p = m[1].replace(/[),.;:]+$/, "");
+      const p = m[2].replace(/[),.;:]+$/, "");
       if (/[<*]/.test(p)) continue;
-      check(exists(path.join(SKILL_ROOT, p)), `${rel} -> path ${p}`);
+      const found = skillDir && !m[1]
+        ? exists(path.join(skillDir, p)) || exists(path.join(SKILL_ROOT, p))
+        : exists(path.join(SKILL_ROOT, p));
+      check(found, `${rel} -> path ${p}`);
     }
     for (const m of text.matchAll(/`(\.\.\/[^`\s]+\.md)`/g)) {
       check(exists(path.join(dir, m[1])), `${rel} -> path ${m[1]}`);
     }
-    check(!text.includes(LEGACY) || rel === "CHANGELOG.md" || ["workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
+    check(!text.includes(LEGACY) || ["CHANGELOG.md", "PROJECT-MAP.md", "workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
   }
   for (const file of files.filter((f) => f.endsWith(".json"))) {
     let ok = true;
@@ -399,24 +407,37 @@ function verifySkill(check) {
     const text = fs.readFileSync(path.join(SKILL_ROOT, "commands", name), "utf8");
     check(/^---\r?\ndescription: \S/.test(text), `commands/${name} has a description`);
   }
-  // In the master's own repository, every shipped file must be tracked or addable
+  const skillsDir = path.join(SKILL_ROOT, "skills");
+  check(exists(path.join(skillsDir, "appshot", "SKILL.md")), "first-party skill present: skills/appshot/SKILL.md");
+  if (exists(skillsDir)) {
+    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const subSkill = path.join(skillsDir, entry.name, "SKILL.md");
+      check(exists(subSkill), `skills/${entry.name}/SKILL.md present`);
+      if (exists(subSkill)) {
+        const text = fs.readFileSync(subSkill, "utf8").replace(/\r/g, "");
+        check(new RegExp(`^---\\s*\\nname:\\s*${entry.name}\\s*\\ndescription:\\s*\\S`).test(text), `skills/${entry.name}/SKILL.md frontmatter (name, description)`);
+      }
+    }
+  }
+  // In the master's own repository, checked source files must be tracked or addable
   // (the kitchen exclude block matches AGENTS.md at any depth, templates included).
   if (git(SKILL_ROOT, ["rev-parse", "--show-toplevel"])) {
-    const shipped = files
+    const sourceFiles = files
       .map((f) => path.relative(SKILL_ROOT, f).split(path.sep).join("/"))
       .filter((f) => [...roots, "commands", "hooks", ".claude-plugin"].some((r) => f.startsWith(r + "/")) && !f.startsWith("design/vendor/"));
     let ignored = "";
     try {
       ignored = execFileSync("git", ["-C", SKILL_ROOT, "check-ignore", "--stdin"], {
-        input: shipped.join("\n"),
+        input: sourceFiles.join("\n"),
         encoding: "utf8",
         stdio: ["pipe", "pipe", "ignore"],
       }).trim();
     } catch {
       ignored = ""; // exit code 1: nothing ignored
     }
-    for (const f of ignored ? ignored.split("\n") : []) check(false, `shipped file is ignored by git: ${f} (add it with git add -f)`);
-    check(true, "no shipped file is ignored by git");
+    for (const f of ignored ? ignored.split("\n") : []) check(false, `source file is ignored by git: ${f} (add it with git add -f)`);
+    check(true, "no checked source file is ignored by git");
   }
 }
 
@@ -424,6 +445,11 @@ function verifyProject(project, isRepo, check) {
   const copy = path.join(project, ".agents", "skills", NAME);
   const statePath = path.join(copy, "state.json");
   check(exists(statePath), `state.json present in .agents/skills/${NAME}`);
+  for (const file of ["SKILL.md", "scripts/appshot.mjs", "templates/spec.example.json"]) {
+    const rel = `skills/appshot/${file}`;
+    const installed = path.join(copy, rel);
+    check(exists(installed) && fs.statSync(installed).isFile(), `${rel} present in .agents/skills/${NAME}`);
+  }
   check(!exists(path.join(project, ".agents", "skills", LEGACY)), `no leftover .agents/skills/${LEGACY} (run "repair")`);
   const state = exists(statePath) ? readJson(statePath) : null;
   check(exists(path.join(project, "AGENTS.md")), "AGENTS.md present");

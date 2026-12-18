@@ -39,10 +39,10 @@ Skill names are written `repo: skill`. "Core" means the core bundle below.
 | Motion that feels right | `emilkowalski/skills: review-animations` |
 | Scroll storytelling (only if the page uses it) | `greensock/gsap-skills: gsap-react`, `gsap-scrolltrigger` |
 | Words that convert | `coreyhaines31/marketingskills: copywriting` |
-| Text that does not read as AI-written | `blader/humanizer` |
+| Text that does not read as AI-written (pick one) | `blader/humanizer`, or `cursor/plugins: unslop` as a lightweight alternative |
 | Fast, accessible, findable | `addyosmani/web-quality-skills: web-quality-audit` |
 
-- **Flow:** direction skill sets the look → `copywriting` drafts → `humanizer` edits → build → `review-animations` checks motion → `web-quality-audit` measures before launch.
+- **Flow:** direction skill sets the look → `copywriting` drafts → `humanizer` or `unslop` edits → build → `review-animations` checks motion → `web-quality-audit` measures before launch.
 - **Owner gains:** a page that looks designed, reads like a person wrote it, and loads fast on a phone.
 - **How work changes:** the agent shows measured speed and accessibility numbers with each version.
 
@@ -74,6 +74,8 @@ Add to whatever the project already runs:
 | What could go wrong | `phuryn/pm-skills: pre-mortem` |
 | What to measure and how | `coreyhaines31/marketingskills: analytics` |
 | Planning the announcement | `coreyhaines31/marketingskills: launch` |
+| Store, README, social and ad images from the real product | Northstar's own `appshot` skill (no install) |
+| A mark, favicon and app icon (if the product has none) | `kaankiziltug/logo-design-skill: logo-design` |
 
 - **Flow:** `pre-mortem` → `security-audit` and `web-quality-audit` (fix critical findings) → `shipping-and-launch` checklist → `observability` and `analytics` in place → `launch`.
 - **Owner gains:** a launch with known risks handled, numbers to watch from day one, and a plan for getting attention.
@@ -97,12 +99,14 @@ Core, plus:
 | Gestures and physical motion | `emilkowalski/skills: apple-design`, `gestures` |
 | Motion review | `emilkowalski/skills: review-animations` |
 | Store release (at launch) | `expo/skills: eas-app-stores` |
+| App icon and mark (when there is none) | `kaankiziltug/logo-design-skill: logo-design` |
+| Store screenshots and README images | Northstar's own `appshot` skill (no install) |
 
 - **Owner gains:** an app that feels like it belongs on the phone, and a guided path to the stores.
 
 ## Content or search-driven site
 
-`AgriciDaniel/claude-seo: seo`, `coreyhaines31/marketingskills: copywriting`, `blader/humanizer`, `addyosmani/web-quality-skills: web-quality-audit`.
+`AgriciDaniel/claude-seo: seo`, `coreyhaines31/marketingskills: copywriting`, `blader/humanizer` (or `cursor/plugins: unslop` as a lightweight alternative), `addyosmani/web-quality-skills: web-quality-audit`.
 
 - **Owner gains:** pages built to be found, written to be read.
 
@@ -117,6 +121,20 @@ Core, plus:
 
 - **Flow:** `improve-codebase-architecture` report → owner picks → `code-simplification` with core skills guarding behavior.
 - **Owner gains:** a clear picture of what is fragile, and fixes in order of value.
+
+## Browser or 2D game
+
+Core, plus:
+
+| Job | Skill |
+|---|---|
+| Pixel-art effects, hits and sprite sheets | `patch-gg/pixelfx: pixelfx` (with its override, [platforms.md](platforms.md#games)) |
+| The game in a real browser, with screenshots | `microsoft/playwright-cli: playwright-cli` |
+| Store page, trailer stills and social images | Northstar's own `appshot` skill (no install) |
+
+- **Flow:** build a mechanic → `pixelfx` adds the effect and its timing → `playwright-cli` plays it and captures frames → `appshot` turns the best frames into store and social images at launch.
+- **Owner gains:** effects that look hand-animated instead of placeholder squares, and launch images without a designer.
+- **How work changes:** each new effect comes with a contact sheet of its frames for the owner to judge.
 
 ## Scripts, data tools, CLIs
 

@@ -41,5 +41,6 @@ Design and motion skills are not part of this repository. `../catalog/design.md`
 | Data dashboard or internal tool | principles, UX laws, platform, design-system docs | `web-design-guidelines`; a direction only when there is brand work |
 | Mobile-first app with gestures | principles, platform | `apple-design`, `gestures`, `animate`, `review-animations`, the Expo skills when the stack is Expo |
 | Existing UI to improve | all base docs | `web-design-guidelines` for the audit, then the direction the audit confirms, `improve-animations` if motion matters |
+| Launch visuals (store screenshots, README, social, ads) | principles, colour, typography | Northstar's own `appshot` skill (`../skills/appshot/SKILL.md`); `logo-design` first when there is no mark or app icon |
 
 Unused docs are deleted from the project copy after the choice.

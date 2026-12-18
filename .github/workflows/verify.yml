@@ -25,6 +25,9 @@ jobs:
       - name: Check the skill
         run: node scripts/cli.mjs verify --skill
 
+      - name: Check appshot script syntax
+        run: node --check skills/appshot/scripts/appshot.mjs
+
       - name: Install into a scratch project
         shell: bash
         run: |
@@ -35,14 +38,34 @@ jobs:
           node scripts/cli.mjs init "$demo"
           node "$demo/.agents/skills/northstar/scripts/cli.mjs" repair "$demo"
           test -f "$demo/.agents/skills/northstar/state.json"
+          test -f "$demo/.agents/skills/northstar/catalog/README.md"
+          test -f "$demo/.agents/skills/northstar/models/README.md"
+          test -f "$demo/.agents/skills/northstar/models/gemini-4-neon/rules.md"
+          test -f "$demo/.agents/skills/northstar/skills/appshot/SKILL.md"
+          test -f "$demo/.agents/skills/northstar/skills/appshot/scripts/appshot.mjs"
+          test -f "$demo/.agents/skills/northstar/skills/appshot/templates/spec.example.json"
           test -f "$demo/AGENTS.md"
           test -f "$demo/.work/BRIEF.md"
+          test -f "$demo/.work/logs/TEMPLATE.md"
+          grep -Fq '.agents/skills/northstar/models/README.md' "$demo/AGENTS.md"
           test -L "$demo/.claude/skills/northstar" || test -d "$demo/.claude/skills/northstar"
           grep -q "northstar" "$demo/.git/hooks/pre-commit"
           test "$(grep -c '>>> northstar' "$demo/.git/info/exclude")" = 1
           test ! -e "$demo/.agents/skills/northstar/.work"
           test ! -e "$demo/.agents/skills/northstar/commands"
           test ! -e "$demo/.agents/skills/northstar/.github"
+
+      - name: Smoke-test appshot CLI
+        if: matrix.node == 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          demo="$RUNNER_TEMP/demo"
+          presets_out="$(node "$demo/.agents/skills/northstar/skills/appshot/scripts/appshot.mjs" presets)"
+          grep -F "app-store-iphone-6.9" <<< "$presets_out" >/dev/null
+          grep -F "Capture devices:" <<< "$presets_out" >/dev/null
+          usage_out="$(node "$demo/.agents/skills/northstar/skills/appshot/scripts/appshot.mjs")"
+          grep -F "appshot:" <<< "$usage_out" >/dev/null
 
       - name: Hooks block kitchen files and AI trailers
         shell: bash

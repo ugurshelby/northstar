@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.3.0 - 2026-12-18
+
+- New first-party `appshot` skill in `skills/`: captures a web app at phone, tablet or desktop size and composes App Store, Google Play, README, social and ad images from a JSON spec at exact platform sizes, with localized and dark variants and a file check. The plugin manifest now lists the root skill explicitly so it keeps loading next to `skills/`.
+- Catalog: `logo-design` (brand and identity), `unslop` as a light alternative to `humanizer`, and `pixelfx` with a new browser or 2D game bundle. Writing-voice rules gain a few patterns from `unslop`.
+- Added a project map, benchmark showcase and a maintenance design for Grok Bot reports and checked pull requests.
+- Added evidence profiles and session rules, starting with Gemini 4 Neon. Installs and updates carry the model index and catalog. On update, add the new model and log directions to the project's existing session-start rules as a targeted edit.
+- Clarified automatic project logs, task-level documentation checks and the project owner's design and autonomy choices during setup.
+
 ## 4.2.0 - 2026-12-04
 
 - Model routing guide with blind v1 results for UI, writing and backend work, plus a reusable evaluation process. The operate workflow points to it for model selection, task cards and independent review.

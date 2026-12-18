@@ -17,7 +17,12 @@ Avoid the patterns that make text read as generated:
 - emoji headings, rocket and sparkle icons, a bold phrase in every line, rows of badges with no purpose;
 - triplets of adjectives, a "Features" list where each line starts with an emoji and a bold word;
 - closing summaries that repeat the page, cheerful sign-offs, "Happy coding!";
-- claims nobody measured ("blazing fast", "highly scalable").
+- claims nobody measured ("blazing fast", "highly scalable");
+- abstract metaphor nouns where a concrete word exists (substrate, vector, nexus, paradigm, flywheel, north star, scaffolding);
+- "not just X, but Y", "serves as" or "stands as" instead of "is", and "from X to Y" when X and Y sit on no real scale;
+- more than one hedge in a sentence ("may potentially help to");
+- vague attributions ("experts agree"): name the source or cut the sentence;
+- a sentence that could appear unchanged in another project's docs.
 
 Prefer numbers and specifics over adjectives: "loads the season archive in one request" beats "efficient data loading".
 

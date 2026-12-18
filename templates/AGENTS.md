@@ -9,7 +9,9 @@ Stack: <framework, language, styling, data, hosting>. Deploy: <target and branch
 Phase: <idea | prototype | mvp | launch | maintain>. Gates required in this phase: `.agents/skills/northstar/references/13-phases.md` §2.
 
 ## Session start
-`git status --short` → `git log --oneline -5` → this file → `.work/BRIEF.md` → `.work/PLAN.md` (Now, Handoff) → `.work/OPEN.md` → `ASSISTANT_NOTES.md` if present → security and quality reminders (one line each).
+`git status --short` → `git log --oneline -5` → this file → `.work/BRIEF.md` → `.work/PLAN.md` (Now, Handoff) → `.work/OPEN.md` → `ASSISTANT_NOTES.md` if present → model rules → security and quality reminders (one line each).
+
+Use `.agents/skills/northstar/models/README.md` to load the short rules for the current model when its identity is known. Apply them within the project's existing authority and autonomy settings. At session end, record project work in `.work/logs/` and update the affected developer documentation.
 
 ## Commands
 - typecheck: `<cmd>` (fast)

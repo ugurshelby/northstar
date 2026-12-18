@@ -8,6 +8,7 @@ Every session in an installed project.
 2. `state.json` → `project.phase` empty: infer it and confirm it in one line (`references/13-phases.md` §6).
 3. Compare `state.json` → `version` with the master `VERSION` when `upstream.local_path` is reachable. Newer master: tell the owner in one line and offer UPDATE (`workflows/update.md`); do not block the task.
 4. Fresh clone or missing hooks (`.git/hooks/commit-msg` without the northstar marker, no exclude block): run `node .agents/skills/northstar/scripts/cli.mjs repair` before the first `git add`.
+5. Locate the developer documentation relevant to the current task. Check it against the code before relying on it. Record unrelated discrepancies as follow-up work.
 
 ## 2. Work
 
@@ -19,7 +20,7 @@ When choosing a model, assigning a scoped task, or setting up an independent rev
 
 - Fast gates green; slow gates queued in CI or noted as not run.
 - `.work/PLAN.md` ticked, Now updated; Handoff filled if work stops mid-way.
-- Day log written (`.work/logs/YYYY-MM-DD.md`).
+- Append an entry to the day log (`.work/logs/YYYY-MM-DD.md`) for any project work, including reviewed findings, failed checks or a handoff.
 - `.work/scratch/` emptied of this task's leftovers.
 - Security reminder R4 if the task added a public endpoint, a paid or AI integration, an auth change or new personal data.
 - A phase exit line met (`references/13-phases.md` §1): propose the move (§4 there).

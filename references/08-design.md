@@ -12,7 +12,7 @@ Sources:
 ## 1. Install procedure (L3)
 
 1. **Inventory what exists.** Current UI code (tokens, global CSS, Tailwind config, component library), existing design docs (`docs/design/`, `design/`, a `DESIGN.md`), vendored skill copies in `.agents/skills/`, `.claude/skills/` or a skills folder under the project's own design directory. Note what the live UI already does; reality beats docs.
-2. **Find the direction.** In order: an owner-written design rule file (binding, never relaxed), the existing UI, the product brief and brand, the audience and platform. Ask the owner only when none of these gives a signal (brand and tone are owner decisions). Ask once.
+2. **Find the direction.** Start with the owner's written design rules, the existing UI, then the brief, audience and platform. If the owner's preference is unsettled, ask once whether to keep the current design, refine it or choose a new direction. For a new direction, show a few concrete choices for visual tone, density, type and colour. Record the chosen direction. Preserve binding project rules until the owner changes them.
 3. **Choose, using `design/GUIDE.md` and `catalog/design.md`:**
    - at most one aesthetic-direction skill, or none when the project already has its own language;
    - interaction-physics and gesture skills only for touch- or spring-heavy UI;

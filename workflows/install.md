@@ -34,7 +34,7 @@ Verify every claim against reality: commands exist in the manifest, paths exist,
 
 One message to the owner, in their language and in plain words (`references/12-owner-layer.md`):
 1. **The brief:** a five-line draft of `.work/BRIEF.md` built from discovery (goal, for whom, success, top features), and at most six questions for what is missing, each with an example answer.
-2. **Autonomy:** the three levels in one line each, with a recommendation (§3 there).
+2. **Autonomy:** explain what requires a decision and how often the agent reports at each level. Mention the hard limits that apply to every level, recommend one, and ask the owner to choose (§3 there).
 3. **Phase:** the phase inferred from the evidence (`references/13-phases.md` §6), in one plain line to confirm.
 4. **How to talk:** confirm the language, and ask how technical the conversation may be (`tech_level`), unless the owner's messages already make it obvious.
 
@@ -45,6 +45,8 @@ Write the answers to `.work/BRIEF.md` and `state.json` (`owner.language`, `owner
 Fill `state.json` and the kitchen files:
 - `project`, `languages` (keep what the project already uses for comments, README, commits and UI; default comments and README in the owner's language, rule files in English), `policies` (push and branching from existing practice; `ai_terms_in_commits: true` only when the product itself is about AI), `security.tier` and facets.
 - `AGENTS.md` from the template: project facts, commands, structure, project rules (deduplicated, one line each), owner-only items, security tier. `CLAUDE.md` from the template. Pointer files for other tools present in the project (`GEMINI.md`, `.agents/rules/00-northstar.md`, `.cursor/rules/00-agents.mdc`, `.github/copilot-instructions.md`) from `templates/pointer.md`.
+- Record where developer docs live in `AGENTS.md` Structure, and how sessions use `models/README.md` and `.work/logs/`. Reuse the project's existing documentation layout.
+- Keep an existing upstream setting. For an installation from a persistent authorized Git checkout, record its path in `state.json` → `upstream.local_path`. For an authorized remote, save a credential-free URL in `upstream.repo` and use the normal Git credential store. Temporary CLI and plugin caches are unsuitable as persistent checkout paths.
 - `.work/ARCHITECTURE.md` (one page), `.work/PLAN.md` (Now, any carried-over plan), `.work/DECISIONS.md` (carry over still-valid decisions), `.work/security/PROFILE.md` and `AUDIT.md`, `.work/QUALITY.md` with a measured baseline.
 - Read the matching `stacks/*.md`; move its relevant rules into `AGENTS.md`.
 

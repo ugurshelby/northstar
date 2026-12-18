@@ -51,7 +51,9 @@ The project root holds only standard files. Any other markdown goes to `docs/` (
 
 ## 3. Logs
 
-- One file per day, one section per task. Facts only: the command, its result, numbers, files changed, what is still open. No intentions, no unverified claims, no secret values.
+- Write the log at the end of every session with project work, including findings from a read-only review, verification and blocked work. Create the day's file if missing, then append one entry per task. Keep earlier entries.
+- Record the task, changes or findings, checks and actual outcomes, remaining work, and model and effort if known. Include safe command names and result summaries. Keep credentials, personal data and raw output that could contain them out of the log.
+- Project session logs belong in `.work/logs/`. Application logs follow the project's runtime and deployment conventions.
 - Delete log files older than 15 days. Git history and DECISIONS are the long-term record.
 
 ## 4. Plans
@@ -64,6 +66,8 @@ The project root holds only standard files. Any other markdown goes to `docs/` (
 A step is ticked only after its verify command passed. A finished plan is reset to the empty template after its log entry; git history and the log are the archive. Long-lived roadmaps may live in `.work/ROADMAP.md`; one live checklist, never several competing ones.
 
 ## 5. Continuous housekeeping
+
+At session start, use the project's documented locations to identify the developer pages relevant to the task. Compare their relevant claims with the code and checks. Record unrelated drift in the plan or open items for follow-up. Use the existing documentation layout when adding developer guidance.
 
 In the same change:
 - a change that makes a doc false updates that doc (README, `docs/`, `.env.example`, `AGENTS.md`, `.work/ARCHITECTURE.md`);
