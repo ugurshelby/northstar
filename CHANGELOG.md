@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.3.1 - 2026-12-18
+
+- New top-level rule: no agent is ever a contributor. No AI author, co-author or credit line in any commit, PR, tag or release, as absolute as never committing `.env`. The project rule template carries it, and the git reference asks to turn tool attribution off at the source.
+
 ## 4.3.0 - 2026-12-18
 
 - New first-party `appshot` skill in `skills/`: captures a web app at phone, tablet or desktop size and composes App Store, Google Play, README, social and ad images from a JSON spec at exact platform sizes, with localized and dark variants and a file check. The plugin manifest now lists the root skill explicitly so it keeps loading next to `skills/`.

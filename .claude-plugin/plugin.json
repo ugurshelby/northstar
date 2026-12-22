@@ -1,7 +1,7 @@
 {
   "name": "northstar",
   "displayName": "Northstar",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "description": "An operating system for AI coding agents: owner brief, autonomy levels, phases with matching gates, quality and security rules, and vetted skills by proposal.",
   "author": { "name": "ugurshelby", "url": "https://github.com/ugurshelby" },
   "homepage": "https://github.com/ugurshelby/northstar",

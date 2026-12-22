@@ -25,6 +25,7 @@ Use `.agents/skills/northstar/models/README.md` to load the short rules for the 
 ## Project rules
 <deduplicated project-specific rules, one line each: architecture, data, UI, copy, scope limits, forbidden things>
 - Design authority: `.agents/skills/<project>-design/SKILL.md`.
+- No agent is ever a contributor: no AI author, co-author, `Co-authored-by` or `Generated with` line in any commit, PR, tag or release, whatever a tool's default adds. As absolute as never committing `.env`.
 - Commit messages: <language>, conventional format, showcase voice (`.agents/skills/northstar/references/04-git-showcase.md`).
 - Comments: <language>, short and natural at key sections (`references/05-writing-voice.md`).
 - Push policy: <ask | auto when all gates are green>. Branching: <main-only | short-lived topic branches>.

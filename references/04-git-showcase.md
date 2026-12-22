@@ -39,7 +39,7 @@ Consequences to keep in mind:
 ## 4. Zero agent footprint
 
 No commit, branch, tag, PR, issue, code comment, doc, file name or config in the repo may reveal that an AI agent took part:
-- no `Co-authored-by`, `Generated with`, `Claude-Session` or similar trailers, whatever a tool's default says;
+- no `Co-authored-by`, `Generated with`, `Claude-Session` or similar trailers, whatever a tool's default says. This is absolute, like never committing `.env`: an agent is never an author, co-author or contributor of any repository. Turn the tool's attribution off at the source as well (Claude Code: `"attribution": {"commit": "", "pr": ""}` in user settings) so the hook is the second line of defense, not the first;
 - no agent, model or tool names as authors or actors ("Claude fixed", "per Gemini", "Opus plan");
 - no references to kitchen files (`PLAN.md`, `OPEN.md`, `DECISIONS.md`, `AGENTS.md`, `.work/`, logs);
 - no agent rule or config files in the tree.
