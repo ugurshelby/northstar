@@ -4,7 +4,7 @@ Identities: **Claude Opus 5.6**, **claude-opus-5-6**; **Claude Sonnet 5.6**, **c
 
 ## Where they fit
 
-Opus 5.6 for leading and for long coding work, Sonnet 5.6 for well-scoped tasks. The evidence is days old, so treat this as a starting point.
+Opus 5.6 for leading and for long coding work, Sonnet 5.6 for well-scoped tasks. Opus 5.6 reads more before it edits, covers neighbouring cases and costs more per task than 5.5. The evidence is days old, so treat this as a starting point.
 
 ## Dated evidence
 
@@ -12,4 +12,9 @@ Opus 5.6 for leading and for long coding work, Sonnet 5.6 for well-scoped tasks.
 |---|---|---|
 | 2026-12-24 | [Terminal-Bench 4.1](https://www.tbench.ai/leaderboard) | Opus 5.6 70.3 and Sonnet 5.6 69.4 at max, second and third overall |
 | 2026-12-24 | [SWE-bench Multimodal, Vals](https://www.vals.ai/benchmarks/swebench-multimodal) | Opus 5.6 61.7 and Sonnet 5.6 50.0, both below their 5.5 versions |
-| 2026-12-24 | [Vendor release notes](https://platform.claude.com/docs/en/release-notes/overview) | Sonnet 5.6 always thinks and defaults to medium effort. Code written for 5.5 can break, for example when it edits earlier messages |
+| 2026-12-24 | [Vendor release notes](https://platform.claude.com/docs/en/release-notes/overview) | Both models always think and default to medium effort. Code written for 5.5 can break, for example when it edits earlier messages |
+| 2026-12-24 | [Bug Hunt Bench](https://github.com/phuryn/bug-hunt-bench), 3 runs each | Opus 5.6: max 64.3 in 439 minutes at $216, xhigh 58.0 in 48 minutes at $35, low 51.3 and medium 51.0 at $18. Opus 5.5 max 41.7. Sonnet 5.6 max 49.0 at $37, slightly under Sonnet 5.5 max 51.3 at $154 |
+| 2026-12-24 | [Stet comparison](https://www.stet.sh/blog/opus-5-6-vs-opus-5-5), 69 tasks, one attempt each, medium | Opus 5.6 wrote the better patch 47 times, 5.5 16 times, 6 even; about 40% costlier on 45 library tasks. The author sells the evaluation tool, the two graders disagreed, and a proxy fault hit 5.5 harder |
+| 2026-12-24 | [Safeguard test](https://www.flaviaouyang.com/blog/opus-5-6-handoff), over 200 trials | 6 of 10 tasks described as model pretraining were blocked, one-line requests mostly passed, 5.5 was never blocked. Claude Code carried on with another model after a short notice |
+| 2026-12-24 | [Vendor prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6) | Opus 5.6 can pause for unneeded check-ins, run long commands and read more than a research task needs |
+| 2026-12-24 | User reports from launch week, not verified | Opposite accounts of instruction following and quality. One open-ended six-hour job cost 5 to 8 times more on Sonnet 5.6 than on 5.5, with better results |

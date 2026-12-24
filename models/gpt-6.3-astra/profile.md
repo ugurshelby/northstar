@@ -4,13 +4,14 @@ Identities: **GPT-6.3 Astra**, **gpt-6.3-astra**. Released 11 December 2026. [Se
 
 ## Where it fits
 
-First choice for making new web UI. Strong in terminal and migration work. Weak at repairing UI from a screenshot, and it needs firm scope limits on long unattended runs.
+First choice for making new web UI and for hunting unreported bugs. Strong in terminal and migration work. Weak at repairing UI from a screenshot, and it needs firm scope limits on long unattended runs.
 
 ## Dated evidence
 
 | Read | Source | Observation |
 |---|---|---|
 | 2026-12-24 | [Terminal-Bench 4.1](https://www.tbench.ai/leaderboard) | 68.2 at max with Codex |
+| 2026-12-24 | [Bug Hunt Bench](https://github.com/phuryn/bug-hunt-bench), 3 runs each | First of 70 models: max 64.7 of 105 at $27, xhigh 63.3 at $23, high 59.7 at $19 |
 | 2026-12-24 | [SWE-bench Multimodal, Vals](https://www.vals.ai/benchmarks/swebench-multimodal) | 43.1, against 70.2 for Claude Opus 5.5 |
 | 2026-12-22 | Northstar image re-run, one output, not blind | Owner rated it about 9.5, best of the image task. [Details](../../references/14-model-routing.md#3-what-the-v1-benchmark-showed) |
 | 2026-12-21 | [WebDev Arena](https://arena.ai/leaderboard/webdev), as reported | First, 123 points ahead of the second model |

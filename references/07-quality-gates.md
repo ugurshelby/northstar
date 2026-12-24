@@ -27,7 +27,7 @@ Set these up once per project, in order. Each step ends with a verify command. S
 ## 3. Layer 3: adversarial review
 
 - A read-only `critic` subagent with zero context (`templates/claude/agents/critic.md`). Give it only file paths or a diff, never your own explanation, plan or opinion. In tools without subagents, open a fresh chat with the critic prompt and the files.
-- Run it on every change that touches the sensitive paths in `.work/security/PROFILE.md`, before that change reaches the main branch, together with the tool's built-in security review when one exists (`/security-review` in Claude Code).
+- Run it on every change that touches the sensitive paths in `.work/security/PROFILE.md`, before that change reaches the main branch, together with the tool's built-in security review when one exists (`/security-review` in Claude Code). Check in the report which model finished the review: a safety flag can move the session to an older one.
 - Initial audit after Layer 2 is in place: group the codebase (auth, public routes, rate limiting and client IP, external responses, silent catches, env, client/server split, AI pipeline, headers and proxy, coherence), run the critic once per group, record findings in `.work/PLAN.md` ranked by severity, fix critical and high with a test.
 
 ## 4. Verification rule
@@ -35,7 +35,7 @@ Set these up once per project, in order. Each step ends with a verify command. S
 Done means measured. Before saying a change is done:
 - run the smallest relevant test file, then lint on the changed files, then typecheck for any typed-language change;
 - run the build when routes, framework config, data-reading pages or migrations changed (never two builds at once);
-- a UI change is not done until the changed screen was used in a browser or device; without one, report it as not verified;
+- a UI change is not done until the changed screen was used in a browser or device: operate each changed control, look at the state it produces, and name the states that were not tried. Passing browser tests do not show clipped or hidden elements. Without a browser, report it as not verified;
 - never run a script that loads a real env file; use placeholders, or report that it could not run;
 - report each command with its result (pass/fail counts, exit code) and say plainly what was not run and why.
 

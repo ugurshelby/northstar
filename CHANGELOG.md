@@ -6,7 +6,8 @@
 - **One command for every state of a project.** `init` installs, and also upgrades any older copy, including `project-os`. Files edited inside the copy are kept aside.
 - **Lessons travel back.** `propose` sends a generic lesson from a project to a local inbox after checking it for names, paths, addresses and secrets. Rules, systems, skills and model advice need the owner's yes.
 - **Critical decisions are asked,** even where an agent has write access.
-- **`models/ROUTING.md`:** one dated table from job to model, for projects and for skills that hand out work. New profiles for Gemini Helium, GPT-6.3 Astra, Claude Opus 5.5 and Claude 5.6. Gemini 4 Argon is retired.
+- **`models/ROUTING.md`:** one dated table from job to model, for projects and for skills that hand out work. New profiles for Gemini Helium, GPT-6.3 Astra, Claude Opus 5.5 and Claude 5.6. Gemini 4 Argon is retired. The table was reviewed by three models from different vendors working separately, and every claim that moved a row was opened at its source.
+- **Which model really answered:** new rule for tools that continue on an older model after a safety flag.
 - **Honest reports.** New verification rules: checked means looked at, fix the cause, missing data stays missing, blocked means report, look tools up, act on the right target.
 - Repository: `modules/` and the project map are gone; the showcase lives in `showcase/`.
 - Projects: put `node .agents/skills/northstar/scripts/cli.mjs sync --quiet` first in the session-start line of `AGENTS.md`.
