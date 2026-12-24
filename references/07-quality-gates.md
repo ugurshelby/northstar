@@ -39,6 +39,14 @@ Done means measured. Before saying a change is done:
 - never run a script that loads a real env file; use placeholders, or report that it could not run;
 - report each command with its result (pass/fail counts, exit code) and say plainly what was not run and why.
 
+A report must match the evidence:
+- **Checked means looked at.** Say "verified" only for what a command, test or screenshot showed in this session, and compare the screenshot with each acceptance line. A visible fault next to "no errors" is a failed delivery.
+- **Fix the cause.** Hiding a symptom behind a footnote, a style, a skipped test or a default value is not a fix.
+- **Missing stays missing.** Show absent data as absent. Never fill it from another period, record or guess.
+- **Blocked means report.** When something cannot be done as asked, say so. Do not deliver a different result as if it were the request.
+- **Look tools up.** Confirm a command's flags in `--help` or the installed version's docs before relying on them, above all in security code.
+- **Act on the right target.** Before a browser action or a destructive command, confirm the target; afterwards, check the result and any side effect. Stop only processes this session started, by id. A delete or update query states its condition and the expected row count first.
+
 Fast checks run locally. Full suite, production build and long audits run in CI or the preview deploy when they take longer than about a minute; read the failures from there.
 
 ## 5. Checks for API-backed data

@@ -6,9 +6,10 @@ Every session in an installed project.
 
 1. The session-start list in `references/01-operating-model.md` §2.
 2. `state.json` → `project.phase` empty: infer it and confirm it in one line (`references/13-phases.md` §6).
-3. Compare `state.json` → `version` with the master `VERSION` when `upstream.local_path` is reachable. Newer master: tell the owner in one line and offer UPDATE (`workflows/update.md`); do not block the task.
+3. `node .agents/skills/northstar/scripts/cli.mjs sync --quiet` (Claude Code has already run it). Follow the notes it prints; no output means nothing to do.
 4. Fresh clone or missing hooks (`.git/hooks/commit-msg` without the northstar marker, no exclude block): run `node .agents/skills/northstar/scripts/cli.mjs repair` before the first `git add`.
 5. Locate the developer documentation relevant to the current task. Check it against the code before relying on it. Record unrelated discrepancies as follow-up work.
+6. Open ideas that fit the task: mention them in one line before starting; apply accepted ones as agreed (`references/15-ideas.md` §4-5).
 
 ## 2. Work
 
@@ -25,9 +26,9 @@ When choosing a model, assigning a scoped task, or setting up an independent rev
 - Security reminder R4 if the task added a public endpoint, a paid or AI integration, an auth change or new personal data.
 - A phase exit line met (`references/13-phases.md` §1): propose the move (§4 there).
 - New need, new service in the stack or a phase change: propose the matching skills (`references/11-skills.md` §2).
-- A generic lesson learned: write back to the master (`references/10-self-update.md` §5).
+- A generic lesson learned: offer it to the master (`references/10-self-update.md` §5).
 - The brief: "done when" lines met by this task are checked off in `.work/BRIEF.md`; the `pm` pass confirms it for features (`references/12-owner-layer.md` §8).
-- Report to the owner with proof (`references/12-owner-layer.md` §6-7).
+- Report to the owner with proof (`references/12-owner-layer.md` §6-7). Close with at most one forgotten open idea (`references/15-ideas.md` §4).
 
 ## 4. Housekeeping (owner asks for a check-up or clean-up, or every ~10 sessions on L3's own initiative)
 
@@ -39,4 +40,5 @@ When choosing a model, assigning a scoped task, or setting up an independent rev
 6. Design skill still matches the live tokens and components.
 7. Skills: `npx skills check`; updates and removals through `references/11-skills.md` §8; `AGENTS.md` → "Skills" still matches what is installed.
 8. Security reminder check and quality status table.
+9. Idea notebook: list the open ideas with a suggestion for each (`references/15-ideas.md` §4).
 Log what was done.

@@ -1,5 +1,5 @@
 {
   "owner": { "language": "", "git_name": "", "git_email": "", "first_name": "" },
   "banned_terms": [],
-  "upstream": { "local_path": null, "repo": null, "write_back": "notes" }
+  "upstream": { "local_path": null, "repo": null, "write_back": "ask" }
 }

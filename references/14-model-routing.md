@@ -1,5 +1,7 @@
 # 14 Model routing and evaluation
 
+The current job-to-model table is [models/ROUTING.md](../models/ROUTING.md). This file explains how to use it, how to split work, and how to test a model yourself.
+
 Use this guide when a task calls for a model choice, a separate reviewer or a handoff. [Operating model](01-operating-model.md) sets the authority for each role. [Quality gates](07-quality-gates.md) sets the proof each change needs.
 
 ## 1. Pick a model for the work
@@ -26,6 +28,7 @@ The 20 November 2026 blind comparison (build `ec2fcf1b4b1d`) used seven models, 
 | Style-guided English narrative | Claude Opus 5.5 won both English comparisons. Sonnet 5.5 and Gemini 4 Neon each reached one final. | Use a representative passage and a fact sheet when choosing a drafting model. |
 | Interactive UI from a written brief | Claude Opus 5.5 led overall (7.88) and in physical feel and mobile smoothness. Gemini 4 Neon led depth and lighting. GPT-6.2 Astra and Sol placed first and second on visual restraint. | Pick for the component's acceptance criteria. Test the interaction independently of the screenshot. |
 | UI from an image | Gemini 4 Argon led the image task (8.75), including fidelity and mobile smoothness. Claude Opus 5.5 led physical feel and Hydrogen placed second on that dimension. Argon scored 5.38 on the written-brief task. | Give the actual reference to a model that can inspect it, and check input behavior in a browser or device. |
+| UI from an image, re-run on 22 December 2026 | GPT-6.3 Astra (High, run alone on the same prompt) produced the closest match to the reference, with warm edge light, a tick ring shown only while dragging and cool light at low settings. The owner rated it about 9.5 against about 8 for Argon and the best of all image-task outputs. On the written-brief task it was close to the field. This rating was not blind. | Use GPT-6.3 Astra first for UI from an image plus a written brief. Argon was retired on 15 December 2026; the fallback is in the [routing table](../models/ROUTING.md). Test touch and pointer input in a browser. |
 | Turnaround | Gemini 4 Hydrogen was visibly faster during the runs. The timing record is qualitative. | Trial a fast model on bounded work and measure elapsed time and rework in the actual tool. |
 
 The standings task is a useful warning about test coverage. All seven submissions passed the same 14 core tests and five HTTP checks. The independent blind audit used additional fixtures and changed what could be distinguished among them.

@@ -16,6 +16,8 @@ Model identities for session selection are **Gemini 4 Neon** and **gemini-4-neon
 | Date | Source key | Configuration and observation |
 | --- | --- | --- |
 | 2026-11-20 | Northstar v1, build ec2fcf1b4b1d | Seven models and seven tasks at each interface's setting labelled High. The table above records the applicable findings. [Northstar v1 methodology and results](../../references/14-model-routing.md#3-what-the-v1-benchmark-showed) |
+| 2026-12-24 | Artificial Analysis coding agents | 58.8 at xhigh and 55.2 at high with Antigravity CLI, the highest single-model result read from the page. [Index](https://artificialanalysis.ai/agents/coding-agents) |
+| 2026-12-21 | User reports, not verified | Broken screens reported as verified, values carried into months without data, and cache loss above roughly 250K tokens of context. The cause may be the client. |
 | 2026-12-14 | Terminal-Bench 4.1, Gemini 4 Neon submission of 2026-11-18 | The official leaderboard lists 61.2% ± 2.8% with Antigravity CLI at xhigh, with Google as submission owner and evaluator. The score applies to this tool and effort. [Terminal-Bench 4.1 result](https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/5?leaderboard=4-1-0&tab=leaderboard) |
 
 Available Northstar evidence has no matched previous-generation comparison or measured long-context reliability result for this configuration. Record a comparable run before changing the rules on either basis.

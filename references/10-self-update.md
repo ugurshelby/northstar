@@ -26,42 +26,62 @@ From then on the mode table in `SKILL.md` routes every session to OPERATE. Nothi
   "agents": ["claude-code", "codex", "cursor"],
   "owner": { "language": "en", "tech_level": "none|some|dev", "git_name": "", "git_email": "", "first_name": "" },
   "languages": { "rules": "en", "comments": "en", "readme": "en", "commits": "en", "ui": "en" },
-  "policies": { "autonomy": "guided|balanced|autonomous", "push": "ask|auto-when-green", "branching": "main-only|short-lived", "ai_terms_in_commits": false },
+  "policies": { "autonomy": "guided|balanced|autonomous", "push": "ask|auto-when-green", "updates": "auto|notify|off", "branching": "main-only|short-lived", "ai_terms_in_commits": false },
   "security": { "tier": "T0|T1|T2|T3", "facets": [] },
   "design": { "applies": true, "direction": "", "project_skill": "", "skills": [], "decided": "YYYY-MM-DD" },
   "skills": [{ "name": "", "source": "owner/repo", "ref": "<commit>", "installed": "YYYY-MM-DD", "purpose": "", "phase": "" }],
-  "upstream": { "local_path": null, "repo": null, "write_back": "direct|notes|off" },
+  "upstream": { "local_path": null, "repo": null, "write_back": "direct|ask|notes|off" },
+  "pending": null,
   "absorbed": []
 }
 ```
 
-`agents` lists the coding tools the project is used with (the `-a` values for skill installs). `skills` lists every installed external skill (`references/11-skills.md` §9). `absorbed` lists every older rule system or file merged and removed at install, with one line on where its content went. `state.json` is a kitchen file; it may name the owner, and it never contains secrets.
+`agents` lists the coding tools the project is used with (the `-a` values for skill installs). `skills` lists every installed external skill (`references/11-skills.md` §9). `absorbed` lists every older rule system or file merged and removed at install, with one line on where its content went. `pending` is set by an update whose changelog asks for changes in the project's own files. `state.json` is a kitchen file; it may name the owner, and it never contains secrets.
 
-## 4. UPDATE (new master version)
+## 4. Updates
 
-Trigger: the owner asks to update the skill (in any words or language), or a session sees that the master `VERSION` (at `upstream.local_path`, or the repo) is higher than `state.json` → `version`.
-1. A copy still in `.agents/skills/project-os/` (before 4.0.0) is moved first: `workflows/update.md` step 1a.
-2. Read the master `CHANGELOG.md` entries between the two versions.
-3. Refresh the generic files of the project copy from the master as listed in [the update workflow](../workflows/update.md). This refreshes the catalog, model rules and first-party skills. Keep `state.json` and the project-specific files outside the skill directory for the targeted edits in the next step.
-4. Apply each changelog item to the project's own files (`AGENTS.md`, `CLAUDE.md`, `.work/` templates, ignore blocks, hooks) as a diff, never by overwriting project-specific content.
-5. Run `node .agents/skills/northstar/scripts/cli.mjs repair` and `node .agents/skills/northstar/scripts/cli.mjs verify`.
-6. Bump `state.json` → `version` and `updated`; log what changed. The full step list is `workflows/update.md`.
+- **Source.** Releases are version tags in the Northstar repository. Work between two tags never reaches a project.
+- **Shared copy.** `~/.northstar/master` holds the latest release for every project and skill on the machine. `cli.mjs fetch` refreshes it and prints its place; a skill that chooses models reads `models/ROUTING.md` there.
+- **When.** `cli.mjs sync` runs at session start: Claude Code runs it through `.claude/settings.json`, other tools through the session-start line in `AGENTS.md`. It goes online at most about once a day and stays silent when there is nothing to say. Offline is not an error.
+- **What happens** depends on `state.json` → `policies.updates`:
+  - `auto` (default): patch and minor releases are installed; a major release is offered to the owner.
+  - `notify`: every release is offered.
+  - `off`: no checks.
+- **What is touched.** Only the generic files inside `.agents/skills/northstar/`, the local git hooks and the ignore block. Project rules, plans and the design skill are the agent's part: [the update workflow](../workflows/update.md) §2.
 
-## 5. Write-back to the master (`upstream.write_back`)
+## 5. From a project to the master
 
-Owner decision: project agents may update the master directly (`direct`).
-- Who: L3 only.
-- What: generic lessons that would help every project (a missed rule, a better default, a broken template, a stack gotcha). Never project names, paths, people, data, secrets or one-off preferences.
-- How: edit the master at `upstream.local_path`; add a `CHANGELOG.md` entry; bump the patch version in `VERSION` (minor for a new rule or workflow step); run the master's `node scripts/cli.mjs verify --skill`; note the write-back in the project log.
-- Writing back is not committing: the master's own git (if any) is committed only through a master edit session, under the same showcase rules.
-- When `local_path` is missing or unreachable (public install, other machine), append the lesson to `.work/upstream-notes.md` instead.
-- `write_back: notes` always uses the notes file; `off` skips it.
+A project often finds something every project could use: a missed rule, a better default, a check that would have caught a bug, a small system, a skill.
+
+1. **Notice.** At the end of a task ask: would this help a different project? One-off preferences and anything tied to this product stay here.
+2. **Ask when it matters.** `upstream.write_back` sets the default:
+   - `direct`: a small lesson (a fix, a gotcha, a clearer sentence) is sent without asking and mentioned in the report. Anything critical is asked first: a new rule, system, skill or model recommendation, or a changed default.
+   - `ask` (default): every lesson is asked first.
+   - `notes`: the lesson is only written to `.work/upstream-notes.md`.
+   - `off`: nothing is recorded.
+   The question is one plain line with the gain: "This check would help your other projects too. Shall I add it to Northstar?" A no is logged in `.work/DECISIONS.md` and not asked again.
+3. **Write it for any project.** No project names, people, paths, data or secrets. Use this form in `.work/scratch/`:
+
+   ```
+   # <short title>
+   Kind: lesson | rule | system | skill | model
+   Why: <the problem it prevents, in general terms>
+   Change: <what Northstar should say or do, and in which file>
+   Evidence: <what was measured or seen, with the date>
+   Owner approved: <YYYY-MM-DD, required for every kind except lesson>
+   ```
+
+4. **Send it.** `node .agents/skills/northstar/scripts/cli.mjs propose <file>` checks the text and puts it into `~/.northstar/inbox/`. The next weekly release picks it up. An urgent one is released the same day from a master session.
+
+A project session never edits the master's files. Someone who installed Northstar from the public repository can open an issue there with the same text.
 
 ## 6. MASTER EDIT mode
 
 Working inside the master copy itself:
 - Keep `SKILL.md` short; detail lives in `references/`.
 - Keep the master project-agnostic. Owner-specific values go only to `owner.local.json`.
-- Every change: update `CHANGELOG.md`, bump `VERSION`, run `node scripts/cli.mjs verify --skill`.
+- Every change: update `CHANGELOG.md`, bump `VERSION`, run `node scripts/cli.mjs verify --skill` and `node scripts/test-sync.mjs`. Start by reading the lessons in `~/.northstar/inbox/`.
+- A change to authority, autonomy, owner approvals, layout or the session routine is a major version, so projects ask before taking it.
 - The public repo excludes `owner.local.json`, `.work/` and `.gitignore` itself (see the master's `.gitignore`).
+- The idea notebook applies here too: read `.work/IDEAS.md` at the start and follow `references/15-ideas.md`. An idea built into the master becomes `applied`.
 - Catalog upkeep: re-check entries when their "checked" date is older than three months; review new candidates with `references/11-skills.md` §7.

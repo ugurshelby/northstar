@@ -11,6 +11,8 @@ The owner's request to install (in any words) is the authorization for everythin
 
 ## 1. Deterministic setup
 
+The same command upgrades an older install, including one in `.agents/skills/project-os/`. In that case continue with `workflows/update.md` §2 instead of the steps below.
+
 Needs Node 18 or newer (the separate `npx skills` CLI used in step 4a needs a newer Node; `references/11-skills.md` §5). With the Claude Code plugin, `/northstar:install` runs this step. Otherwise run from wherever this skill folder currently is (or `npx --yes --package github:ugurshelby/northstar northstar init <project root>` without a local copy):
 ```
 node <skill folder>/scripts/cli.mjs init <project root>
@@ -38,7 +40,9 @@ One message to the owner, in their language and in plain words (`references/12-o
 3. **Phase:** the phase inferred from the evidence (`references/13-phases.md` §6), in one plain line to confirm.
 4. **How to talk:** confirm the language, and ask how technical the conversation may be (`tech_level`), unless the owner's messages already make it obvious.
 
-Write the answers to `.work/BRIEF.md` and `state.json` (`owner.language`, `owner.tech_level`, `policies.autonomy`, `project.phase`). "You decide" is a valid answer: fill the gaps with marked guesses. No answer at all: keep the draft with guesses marked, use `balanced`, `tech_level: none` and the inferred phase, continue the install, and list the open points in the report.
+Write the answers to `.work/BRIEF.md` and `state.json` (`owner.language`, `owner.tech_level`, `policies.autonomy`, `project.phase`). 5. **Updates:** say that small Northstar releases install themselves at session start and that large ones are asked. An owner who prefers otherwise gets `policies.updates` set to `notify` or `off`.
+
+"You decide" is a valid answer: fill the gaps with marked guesses. No answer at all: keep the draft with guesses marked, use `balanced`, `tech_level: none` and the inferred phase, continue the install, and list the open points in the report.
 
 ## 3. Decide and record
 

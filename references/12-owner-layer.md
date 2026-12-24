@@ -121,8 +121,11 @@ The owner talks normally, in any language. The agent recognizes these intents fr
 | Explain | "why did you …?", "what does … mean?" | answers in plain words at the owner's tech level |
 | Skills | "what would help?" | `references/11-skills.md` §4 |
 | Phase | "what stage are we at?", "let's make it real", "ready to launch" | names the current phase and what is left to leave it, or proposes the move (`references/13-phases.md` §4) |
+| Keep an idea | "add this as an idea", "I like this, keep it" | adds it to the idea notebook (`references/15-ideas.md` §3) |
+| Open ideas | "which ideas are open?" | lists the open ideas, each with a suggestion (`references/15-ideas.md` §4) |
 | Check-up | "routine check", "clean up" | housekeeping (`workflows/operate.md` §4) |
 | Update Northstar | "update northstar" | `workflows/update.md` |
+| Share with Northstar | "add this to northstar", or a yes to the agent's offer | `references/10-self-update.md` §5 |
 
 ## 6. Proof of done
 

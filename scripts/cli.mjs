@@ -8,12 +8,19 @@
 //   node scripts/cli.mjs untrack [project]       untrack kitchen files that are already committed
 //   node scripts/cli.mjs verify [project]        check an installed project
 //   node scripts/cli.mjs verify --skill          check this skill itself
-//   node scripts/cli.mjs session-check [project] short notes for a Claude Code session start (plugin hook)
+//   node scripts/cli.mjs sync [project]          fetch the latest release (at most daily) and update the project copy
+//                                                --force: check now; --major: accept a new major version
+//   node scripts/cli.mjs update-done [project]   mark the changelog's "Projects:" items as applied
+//   node scripts/cli.mjs fetch [--force]         refresh the shared copy only and print where it is
+//   node scripts/cli.mjs propose <file> [project] send a reviewed lesson to the local inbox of the master
+//   node scripts/cli.mjs session-check [project] the plugin's session-start hook: a quiet sync
 //
 // The agent runs this first, then does the judgment work in workflows/install.md.
 // Safe to re-run: existing files are never overwritten, marker blocks are replaced.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -23,6 +30,10 @@ const LEGACY = "project-os";
 const SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATES = path.join(SKILL_ROOT, "templates");
 const IS_WIN = process.platform === "win32";
+// Shared by every project and skill on this machine: the latest release, the owner's defaults, the inbox.
+const HOME = process.env.NORTHSTAR_HOME || path.join(os.homedir(), `.${NAME}`);
+const SHARED = path.join(HOME, "master");
+const CHECK_EVERY_MS = 20 * 60 * 60 * 1000;
 const EXCLUDE_BEGIN = `# >>> ${NAME} (kitchen files: never committed, never listed in .gitignore)`;
 const EXCLUDE_END = `# <<< ${NAME}`;
 const KITCHEN_TRACKED =
@@ -112,6 +123,19 @@ function resolveProject(arg) {
   return { project, isRepo: Boolean(top) };
 }
 
+const versionOf = (dir) => {
+  try {
+    return fs.readFileSync(path.join(dir, "VERSION"), "utf8").trim();
+  } catch {
+    return "";
+  }
+};
+
+function loadOwner() {
+  const file = [path.join(SKILL_ROOT, "owner.local.json"), path.join(HOME, "owner.json")].find(exists);
+  return file ? readJson(file) : null;
+}
+
 // --- install, repair -----------------------------------------------------------------
 
 function linkSkills(project) {
@@ -184,8 +208,7 @@ function copySkill(target) {
 function install(project, isRepo, { repair = false, untrack = false } = {}) {
   const target = path.join(project, ".agents", "skills", NAME);
   const inTarget = realOrEmpty(SKILL_ROOT) === realOrEmpty(target);
-  const ownerFile = path.join(SKILL_ROOT, "owner.local.json");
-  const owner = exists(ownerFile) ? readJson(ownerFile) : null;
+  const owner = loadOwner();
 
   console.log(`${NAME} ${repair ? "repair" : "install"} -> ${project}`);
   if (!isRepo) step("no git repository: git steps are skipped (local-only project)");
@@ -194,7 +217,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   // 1. Copy the skill into the project (skipped when running from the project copy).
   if (!inTarget && !repair) {
     if (exists(path.join(target, "state.json"))) {
-      throw new Error(`${NAME} is already installed here. Use workflows/update.md for a new version, or "repair".`);
+      return updateCopy(project, isRepo);
     }
     copySkill(target);
     if (!exists(path.join(target, "skills", "appshot", "SKILL.md"))) {
@@ -302,8 +325,12 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     if (state?.policies?.ai_terms_in_commits) {
       banned = removeMarkerBlock(banned, "# >>> ai-tool-names", "# <<< ai-tool-names");
     }
-    if (owner?.banned_terms?.length) banned.push("# owner-specific", ...owner.banned_terms);
-    writeLf(path.join(gitDir, "info", "commit-banned"), banned);
+    const bannedFile = path.join(gitDir, "info", "commit-banned");
+    const current = readLines(bannedFile);
+    const mark = current.indexOf("# owner-specific");
+    const terms = owner?.banned_terms?.length ? owner.banned_terms : mark >= 0 ? current.slice(mark + 1) : [];
+    if (terms.length) banned.push("# owner-specific", ...terms);
+    writeLf(bannedFile, banned);
     step("hooks installed: commit-msg, pre-commit");
 
     // 6. Git identity: the owner's values at repo level when they differ.
@@ -327,7 +354,40 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
 
   // 8. Skill links for Claude Code.
   linkSkills(project);
+  addSessionHook(project);
+  if (!repair) writeManifest(target);
   console.log(repair ? "done." : "done. Next: workflows/install.md from step 2.");
+}
+
+const SESSION_HOOK = `node "$CLAUDE_PROJECT_DIR/.agents/skills/${NAME}/scripts/cli.mjs" sync --quiet`;
+
+function hasSessionHook(project) {
+  const file = path.join(project, ".claude", "settings.json");
+  return exists(file) && fs.readFileSync(file, "utf8").includes(`${NAME}/scripts/cli.mjs`);
+}
+
+// Claude Code runs the sync at session start; other tools follow the line in AGENTS.md.
+function addSessionHook(project) {
+  if (hasSessionHook(project)) return;
+  const file = path.join(project, ".claude", "settings.json");
+  let settings = {};
+  if (exists(file)) {
+    try {
+      settings = readJson(file);
+    } catch {
+      step(".claude/settings.json is not valid JSON: session-start sync not added");
+      return;
+    }
+  }
+  settings.hooks ??= {};
+  settings.hooks.SessionStart ??= [];
+  settings.hooks.SessionStart.push({
+    matcher: "startup|resume",
+    hooks: [{ type: "command", command: SESSION_HOOK, timeout: 180 }],
+  });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n", "utf8");
+  step("added the session-start sync to .claude/settings.json");
 }
 
 function reportTracked(project, untrack) {
@@ -351,12 +411,12 @@ function verifySkill(check) {
   check(skill.includes(`${NAME} v${version}`), `SKILL.md marker matches VERSION ${version}`);
   check(readJson(path.join(SKILL_ROOT, "package.json")).version === version, `package.json version matches VERSION ${version}`);
 
-  const roots = ["references", "stacks", "security", "design", "catalog", "models", "templates", "workflows", "scripts", "skills", "modules"];
+  const roots = ["references", "stacks", "security", "design", "catalog", "models", "templates", "workflows", "scripts", "skills", "showcase"];
   const masterEntries = new Set([
     ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks",
-    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md", "PROJECT-MAP.md", "modules",
+    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md", "showcase",
   ]);
-  const skipDir = (p) => /[\\/](design[\\/]vendor|modules[\\/][^\\/]+[\\/]inbox|\.work|\.git|node_modules)$/.test(p);
+  const skipDir = (p) => /[\\/](design[\\/]vendor|\.work|\.git|node_modules)$/.test(p);
   const files = walk(SKILL_ROOT, (file) =>
     skipDir(file) || (path.dirname(file) === SKILL_ROOT && !masterEntries.has(path.basename(file))),
   );
@@ -383,7 +443,7 @@ function verifySkill(check) {
     for (const m of text.matchAll(/`(\.\.\/[^`\s]+\.md)`/g)) {
       check(exists(path.join(dir, m[1])), `${rel} -> path ${m[1]}`);
     }
-    check(!text.includes(LEGACY) || ["CHANGELOG.md", "PROJECT-MAP.md", "workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
+    check(!text.includes(LEGACY) || ["CHANGELOG.md", "workflows/install.md", "workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
   }
   for (const file of files.filter((f) => f.endsWith(".json"))) {
     let ok = true;
@@ -452,6 +512,8 @@ function verifyProject(project, isRepo, check) {
   }
   check(!exists(path.join(project, ".agents", "skills", LEGACY)), `no leftover .agents/skills/${LEGACY} (run "repair")`);
   const state = exists(statePath) ? readJson(statePath) : null;
+  check(!state?.pending, `update ${state?.pending?.from} -> ${state?.pending?.to} applied to the project's own files (workflows/update.md)`);
+  check(hasSessionHook(project), "session-start sync in .claude/settings.json");
   check(exists(path.join(project, "AGENTS.md")), "AGENTS.md present");
   const claude = path.join(project, "CLAUDE.md");
   check(exists(claude) && /^@AGENTS\.md\s*$/m.test(fs.readFileSync(claude, "utf8")), "CLAUDE.md imports @AGENTS.md");
@@ -514,7 +576,7 @@ function verify(projectArg, skillOnly) {
   return 1;
 }
 
-// --- session check (Claude Code plugin SessionStart hook) -----------------------------
+// --- update --------------------------------------------------------------------------
 
 const newer = (a, b) => {
   const pa = String(a).split(".").map(Number);
@@ -522,49 +584,260 @@ const newer = (a, b) => {
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
   return false;
 };
+const major = (v) => Number(String(v).split(".")[0]) || 0;
+const relFiles = (dir) => walk(dir).map((f) => path.relative(dir, f).split(path.sep).join("/"));
+const OWN_FILES = new Set(["state.json", ".manifest.json"]);
+// Install removes these when the project has no use for them; an update must not bring them back.
+const prunable = (rel) => /^(stacks|design)\//.test(rel) || /^references\/0[89]-/.test(rel);
 
-// Prints short notes for the agent's context; silent when there is nothing to say.
-// Never fails: a broken check must not block a session.
-function sessionCheck(projectArg) {
+// Line endings do not count as a local edit.
+const hashFile = (file) =>
+  crypto.createHash("sha256").update(fs.readFileSync(file, "latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex");
+
+function writeManifest(target) {
+  const manifest = {};
+  for (const rel of relFiles(target)) if (!OWN_FILES.has(rel)) manifest[rel] = hashFile(path.join(target, rel));
+  fs.writeFileSync(path.join(target, ".manifest.json"), JSON.stringify(manifest, null, 1) + "\n", "utf8");
+}
+
+function fillDefaults(value, defaults) {
+  for (const [key, fallback] of Object.entries(defaults)) {
+    if (value[key] === undefined) value[key] = fallback;
+    else if (fallback && value[key] && typeof fallback === "object" && !Array.isArray(fallback) && typeof value[key] === "object") {
+      fillDefaults(value[key], fallback);
+    }
+  }
+  return value;
+}
+
+// True when a release after `from` asks installed projects to change their own files.
+function hasProjectItems(from) {
+  const sections = fs.readFileSync(path.join(SKILL_ROOT, "CHANGELOG.md"), "utf8").split(/^## /m).slice(1);
+  return sections.some((s) => /^\d+\.\d+\.\d+/.test(s) && newer(s.match(/^[\d.]+/)[0], from) && /\bProjects?:/.test(s));
+}
+
+// Brings the project copy to the version of the copy this script runs from.
+function updateCopy(project, isRepo) {
+  migrateLegacy(project);
+  const target = path.join(project, ".agents", "skills", NAME);
+  const statePath = path.join(target, "state.json");
+  if (!exists(statePath)) throw new Error(`${NAME} is not installed in ${project}`);
+  const state = readJson(statePath);
+  const from = state.version || "0.0.0";
+  const to = versionOf(SKILL_ROOT);
+  if (!newer(to, from)) {
+    console.log(`${NAME} ${from} is already current in ${project}`);
+    return;
+  }
+
+  const incoming = COPY_ENTRIES.filter((e) => exists(path.join(SKILL_ROOT, e))).flatMap((e) => {
+    const full = path.join(SKILL_ROOT, e);
+    if (!fs.statSync(full).isDirectory()) return [e];
+    return relFiles(full).map((f) => `${e}/${f}`).filter((f) => !f.startsWith("design/vendor/"));
+  });
+  const manifestPath = path.join(target, ".manifest.json");
+  const manifest = exists(manifestPath) ? readJson(manifestPath) : null;
+  const present = relFiles(target).filter((f) => !OWN_FILES.has(f));
+
+  // Anything edited in place is kept aside. Copies from before manifests are kept whole.
+  const backup = path.join(project, ".work", "northstar-backup", from);
+  const edited = present.filter((f) => !manifest || (manifest[f] && manifest[f] !== hashFile(path.join(target, f))));
+  for (const f of edited) {
+    fs.mkdirSync(path.dirname(path.join(backup, f)), { recursive: true });
+    fs.copyFileSync(path.join(target, f), path.join(backup, f));
+  }
+
+  const wanted = new Set(incoming.filter((f) => !prunable(f) || exists(path.join(target, f))));
+  for (const f of wanted) {
+    fs.mkdirSync(path.dirname(path.join(target, f)), { recursive: true });
+    fs.copyFileSync(path.join(SKILL_ROOT, f), path.join(target, f));
+  }
+  for (const f of present) {
+    if (!wanted.has(f) && (!manifest || manifest[f])) fs.rmSync(path.join(target, f));
+  }
+  writeManifest(target);
+
+  fillDefaults(state, readJson(path.join(TEMPLATES, "state.json")));
+  if (hasProjectItems(from)) state.pending = { from: state.pending?.from || from, to };
+  state.version = to;
+  state.updated = new Date().toISOString().slice(0, 10);
+  fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+  step(`updated the project copy ${from} -> ${to}`);
+  if (edited.length) step(`${edited.length} earlier files kept in .work/northstar-backup/${from}/`);
+  install(project, isRepo, { repair: true });
+}
+
+// Releases are version tags. Nothing between two tags ever reaches a project.
+function latestTag(repo) {
+  const out = execFileSync("git", ["ls-remote", "--tags", "--refs", repo, "v*"], {
+    encoding: "utf8",
+    timeout: 15000,
+    stdio: ["ignore", "pipe", "ignore"],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  const versions = [...out.matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]);
+  return versions.reduce((best, v) => (newer(v, best) ? v : best), "0.0.0");
+}
+
+// Keeps one shared copy of the latest release per machine. Returns its version, "" when there is none.
+function fetchShared({ force = false } = {}) {
+  const checkFile = path.join(HOME, "check.json");
+  const have = versionOf(SHARED);
+  let last = 0;
   try {
-    const { project, isRepo } = resolveProject(projectArg || process.env.CLAUDE_PROJECT_DIR);
-    const copy = path.join(project, ".agents", "skills", NAME);
-    const repair = `node .agents/skills/${NAME}/scripts/cli.mjs repair`;
-    const notes = [];
-    if (exists(path.join(project, ".agents", "skills", LEGACY, "state.json"))) {
-      notes.push(`This project uses the old project-os install. Offer the owner the Northstar update (/northstar:update); it moves the install in place.`);
-    } else if (exists(path.join(copy, "state.json"))) {
-      const state = readJson(path.join(copy, "state.json"));
-      const master = fs.readFileSync(path.join(SKILL_ROOT, "VERSION"), "utf8").trim();
-      if (state.version && newer(master, state.version)) {
-        notes.push(`Northstar ${master} is available; this project runs ${state.version}. Mention it to the owner once and offer /northstar:update; do not block the task.`);
-      }
-      if (isRepo) {
-        const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
-        const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
-        const hook = path.join(hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks"), "commit-msg");
-        const hookOk = exists(hook) && fs.readFileSync(hook, "utf8").includes(NAME);
-        const excludeOk = readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`));
-        if (!hookOk || !excludeOk) {
-          notes.push(`Local git hooks or ignore rules are missing in this clone. Run \`${repair}\` before the first git add.`);
-        }
+    last = readJson(checkFile).next || 0;
+  } catch {
+    // first run
+  }
+  if (!force && have && Date.now() < last) return have;
+  if (!force && !have && Date.now() < last) return "";
+
+  fs.mkdirSync(HOME, { recursive: true });
+  const lock = path.join(HOME, ".lock");
+  try {
+    if (exists(lock) && Date.now() - fs.statSync(lock).mtimeMs > 5 * 60 * 1000) fs.rmSync(lock, { recursive: true });
+    fs.mkdirSync(lock);
+  } catch {
+    return have; // another session is fetching
+  }
+  const incoming = path.join(HOME, `incoming-${process.pid}`);
+  const previous = path.join(HOME, `previous-${process.pid}`);
+  let wait = 60 * 60 * 1000; // after a failure, try again in an hour
+  try {
+    const repo = process.env.NORTHSTAR_REPO || readJson(path.join(SKILL_ROOT, "package.json")).repository.url.replace(/^git\+/, "");
+    const tag = latestTag(repo);
+    if (newer(tag, have || "0.0.0")) {
+      execFileSync("git", ["-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", `v${tag}`, repo, incoming], {
+        timeout: 40000,
+        stdio: "ignore",
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      });
+      if (versionOf(incoming) !== tag) throw new Error(`release v${tag} carries VERSION ${versionOf(incoming) || "none"}`);
+      if (exists(SHARED)) fs.renameSync(SHARED, previous);
+      try {
+        fs.renameSync(incoming, SHARED);
+      } catch (err) {
+        if (exists(previous)) fs.renameSync(previous, SHARED);
+        throw err;
       }
     }
-    if (notes.length) console.log(["Northstar:", ...notes.map((n) => `- ${n}`)].join("\n"));
-  } catch {
-    // stay silent
+    wait = CHECK_EVERY_MS;
+    return versionOf(SHARED);
+  } catch (err) {
+    if (force) throw err;
+    return versionOf(SHARED);
+  } finally {
+    for (const dir of [incoming, previous, lock]) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // left for the next run
+      }
+    }
+    fs.writeFileSync(checkFile, JSON.stringify({ next: Date.now() + wait, version: versionOf(SHARED) }) + "\n", "utf8");
   }
-  return 0;
+}
+
+// Returns short notes for the agent; an empty list means nothing to say.
+function sync(projectArg, { force = false, acceptMajor = false } = {}) {
+  const { project, isRepo } = resolveProject(projectArg || process.env.CLAUDE_PROJECT_DIR);
+  const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
+  const legacyPath = path.join(project, ".agents", "skills", LEGACY, "state.json");
+  const installed = [statePath, legacyPath].find(exists);
+  if (!installed) return [];
+  const notes = [];
+  let state = readJson(installed);
+  const policy = state.policies?.updates || "auto";
+  if (policy !== "off" || force) {
+    const latest = fetchShared({ force });
+    if (latest && newer(latest, state.version || "0.0.0")) {
+      const isMajor = major(latest) > major(state.version);
+      if ((isMajor && !acceptMajor) || (policy === "notify" && !force && !acceptMajor)) {
+        notes.push(`Northstar ${latest} is available; this project runs ${state.version}. Tell the owner once, in plain words, what it changes (${path.join(SHARED, "CHANGELOG.md")}) and offer the update: node "${path.join(SHARED, "scripts", "cli.mjs")}" sync --major. Do not block the task.`);
+      } else {
+        // The new release updates the project with its own code, so migrations travel with it.
+        execFileSync(process.execPath, [path.join(SHARED, "scripts", "cli.mjs"), "init", project], { stdio: "ignore", timeout: 120000 });
+        notes.push(`Updated Northstar ${state.version} -> ${latest}. Mention it to the owner in one line.`);
+      }
+    }
+  }
+  if (!exists(statePath)) return notes;
+  state = readJson(statePath);
+  if (state.pending) {
+    notes.push(`The rules moved from ${state.pending.from} to ${state.pending.to}. An L3 session applies the "Projects:" items of .agents/skills/${NAME}/CHANGELOG.md between those versions to this project's own files (workflows/update.md), then runs update-done.`);
+  }
+  if (isRepo) {
+    const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+    const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
+    const hook = path.join(hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks"), "commit-msg");
+    const hookOk = exists(hook) && fs.readFileSync(hook, "utf8").includes(NAME);
+    const excludeOk = readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`));
+    if (!hookOk || !excludeOk) {
+      notes.push(`Local git hooks or ignore rules are missing in this clone. Run \`node .agents/skills/${NAME}/scripts/cli.mjs repair\` before the first git add.`);
+    }
+  }
+  return notes;
+}
+
+function runSync(projectArg, flags) {
+  const quiet = flags.has("--quiet");
+  try {
+    const notes = sync(projectArg, { force: flags.has("--force") || flags.has("--major"), acceptMajor: flags.has("--major") });
+    if (notes.length) console.log(["Northstar:", ...notes.map((n) => `- ${n}`)].join("\n"));
+    else if (!quiet) console.log(`${NAME}: nothing to update.`);
+    return 0;
+  } catch (err) {
+    if (quiet) return 0; // a broken check must not block a session
+    throw err;
+  }
+}
+
+// --- lessons for the master ------------------------------------------------------------
+
+// A lesson leaves the project only as generic text: no names, addresses, paths or secrets.
+function propose(file, projectArg, nameOk) {
+  if (!file || !exists(file)) throw new Error("usage: propose <file.md> [project] [--name-ok]");
+  const { project } = resolveProject(projectArg);
+  const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  const problems = [];
+  const title = text.match(/^# (.+)$/m)?.[1].trim();
+  if (!title) problems.push("no title line (# ...)");
+  const kind = text.match(/^Kind: *(lesson|rule|system|skill|model)\s*$/m)?.[1];
+  if (!kind) problems.push("no Kind line: lesson, rule, system, skill or model");
+  for (const field of ["Why", "Change", "Evidence"]) {
+    if (!new RegExp(`^${field}: *\\S`, "m").test(text)) problems.push(`no ${field} line`);
+  }
+  if (kind && kind !== "lesson" && !/^Owner approved: *\d{4}-\d{2}-\d{2}\s*$/m.test(text)) {
+    problems.push(`a ${kind} needs the owner's yes: add "Owner approved: YYYY-MM-DD" after asking`);
+  }
+  const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
+  const state = exists(statePath) ? readJson(statePath) : {};
+  const low = text.toLowerCase();
+  if (/[a-z]:[\\/]+users[\\/]|\/(home|Users)\/\w/i.test(text)) problems.push("contains a personal path");
+  if (/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text)) problems.push("contains an e-mail address");
+  if (/sk-[\w-]{20,}|AKIA[0-9A-Z]{16}|gh[ps]_\w{30,}|github_pat_\w{20,}|AIza[\w-]{35}|PRIVATE KEY/.test(text)) problems.push("contains what looks like a secret");
+  const names = [state.project?.name, path.basename(project), state.owner?.first_name].filter((n) => n && n.length > 2);
+  for (const n of new Set(names.map((x) => x.toLowerCase()))) {
+    if (!nameOk && low.includes(n)) problems.push(`names the project or owner ("${n}"); reword it, or pass --name-ok when it is an ordinary word`);
+  }
+  if (problems.length) throw new Error(`not sent:\n  - ${problems.join("\n  - ")}`);
+  const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "lesson";
+  const dest = path.join(HOME, "inbox", `${new Date().toISOString().slice(0, 10)}-${slug}.md`);
+  if (exists(dest)) throw new Error(`already in the inbox: ${dest}`);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, text, "utf8");
+  console.log(`in the inbox for the next release: ${dest}`);
 }
 
 // --- entry ---------------------------------------------------------------------------
 
-const USAGE = `usage: northstar <init|repair|link-skills|untrack|verify|session-check> [project] [--skill]`;
+const USAGE = `usage: northstar <init|repair|sync|update-done|fetch|propose|link-skills|untrack|verify|session-check> [project]`;
 
 function main(argv) {
   const [command, ...rest] = argv;
   const flags = new Set(rest.filter((a) => a.startsWith("--")));
-  const projectArg = rest.find((a) => !a.startsWith("--"));
+  const args = rest.filter((a) => !a.startsWith("--"));
+  const projectArg = args[0];
   switch (command) {
     case "init":
     case "install": {
@@ -591,8 +864,31 @@ function main(argv) {
     }
     case "verify":
       return verify(projectArg, flags.has("--skill"));
-    case "session-check":
-      return sessionCheck(projectArg);
+    case "sync":
+      return runSync(projectArg, flags);
+    case "session-check": {
+      // Projects with their own session hook already ran the sync.
+      const root = path.resolve(projectArg || process.env.CLAUDE_PROJECT_DIR || process.cwd());
+      return hasSessionHook(root) ? 0 : runSync(root, new Set(["--quiet"]));
+    }
+    case "update-done": {
+      const { project } = resolveProject(projectArg);
+      const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
+      const state = readJson(statePath);
+      state.pending = null;
+      fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+      console.log("update marked as applied.");
+      return 0;
+    }
+    case "fetch": {
+      const version = fetchShared({ force: flags.has("--force") });
+      if (!version) throw new Error("no release available (offline, or nothing published yet)");
+      console.log(`${NAME} ${version}: ${SHARED}`);
+      return 0;
+    }
+    case "propose":
+      propose(args[0], args[1], flags.has("--name-ok"));
+      return 0;
     default:
       console.log(USAGE);
       return command ? 1 : 0;

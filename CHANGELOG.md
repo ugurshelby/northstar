@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.0.0 - 2026-12-24
+
+- **Projects update themselves.** `sync` runs at session start, checks for a release at most about once a day and installs patch and minor versions. A major version is offered to the owner first. `policies.updates` switches between `auto`, `notify` and `off`. The CLI now goes online for this one purpose, and only to the Northstar repository.
+- **One command for every state of a project.** `init` installs, and also upgrades any older copy, including `project-os`. Files edited inside the copy are kept aside.
+- **Lessons travel back.** `propose` sends a generic lesson from a project to a local inbox after checking it for names, paths, addresses and secrets. Rules, systems, skills and model advice need the owner's yes.
+- **Critical decisions are asked,** even where an agent has write access.
+- **`models/ROUTING.md`:** one dated table from job to model, for projects and for skills that hand out work. New profiles for Gemini Helium, GPT-6.3 Astra, Claude Opus 5.5 and Claude 5.6. Gemini 4 Argon is retired.
+- **Honest reports.** New verification rules: checked means looked at, fix the cause, missing data stays missing, blocked means report, look tools up, act on the right target.
+- Repository: `modules/` and the project map are gone; the showcase lives in `showcase/`.
+- Projects: put `node .agents/skills/northstar/scripts/cli.mjs sync --quiet` first in the session-start line of `AGENTS.md`.
+- Projects: add to the Owner section of `AGENTS.md` that critical decisions are asked first and that useful findings are offered to Northstar (`references/10-self-update.md` §5).
+
+## 4.4.0 - 2026-12-24
+
+- New idea notebook rule (`references/15-ideas.md`): ideas the owner likes are kept in a local notebook, mentioned when the work fits them, and brought back when an open one has not come up for 14 days. The owner decides which ideas are accepted and which may be applied without asking. Projects: on update, add the idea notebook to the session-start line in `AGENTS.md` as a targeted edit.
+
 ## 4.3.1 - 2026-12-18
 
 - New top-level rule: no agent is ever a contributor. No AI author, co-author or credit line in any commit, PR, tag or release, as absolute as never committing `.env`. The project rule template carries it, and the git reference asks to turn tool attribution off at the source.

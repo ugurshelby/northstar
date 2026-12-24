@@ -25,6 +25,9 @@ jobs:
       - name: Check the skill
         run: node scripts/cli.mjs verify --skill
 
+      - name: Install, update and lesson flow
+        run: node scripts/test-sync.mjs
+
       - name: Check appshot script syntax
         run: node --check skills/appshot/scripts/appshot.mjs
 
@@ -41,6 +44,8 @@ jobs:
           test -f "$demo/.agents/skills/northstar/catalog/README.md"
           test -f "$demo/.agents/skills/northstar/models/README.md"
           test -f "$demo/.agents/skills/northstar/models/gemini-4-neon/rules.md"
+          test -f "$demo/.agents/skills/northstar/models/ROUTING.md"
+          grep -Fq 'sync --quiet' "$demo/.claude/settings.json"
           test -f "$demo/.agents/skills/northstar/skills/appshot/SKILL.md"
           test -f "$demo/.agents/skills/northstar/skills/appshot/scripts/appshot.mjs"
           test -f "$demo/.agents/skills/northstar/skills/appshot/templates/spec.example.json"
