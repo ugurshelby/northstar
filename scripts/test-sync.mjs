@@ -8,8 +8,8 @@ import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-// Without an argument, runs its three independent parts side by side.
-const PARTS = ["releases", "upgrade", "propose"];
+// Without an argument, runs its four independent parts side by side.
+const PARTS = ["releases", "upgrade", "propose", "ignore"];
 const part = process.argv[2];
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => {
@@ -72,6 +72,7 @@ try {
   if (part === "releases") releases();
   if (part === "upgrade") upgrade();
   if (part === "propose") lessons();
+  if (part === "ignore") ignoreRules();
   console.log(`sync test, ${part}: all ${count} passed`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
@@ -162,6 +163,30 @@ function releases() {
     assert.notEqual(cli(copyOf(app), ["fetch", "--force"], { NORTHSTAR_REPO: path.join(tmp, "missing") }).status, 0);
   });
 
+}
+
+function ignoreRules() {
+  test("a project can keep .gitignore in git", () => {
+    const pub = project("publicapp");
+    write("node_modules\n.env\n.env.*\n!.env.example\ndist\n", pub, ".gitignore");
+    cli(upstream, ["init", pub]);
+    const s = stateOf(pub);
+    s.policies.gitignore = "tracked";
+    write(JSON.stringify(s), copyOf(pub), "state.json");
+    const own = "node_modules\n.env\n.env.*\n!.env.example\ndist\n";
+    write(own, pub, ".gitignore");
+    git(pub, "add", ".gitignore");
+    git(pub, "commit", "-qm", "chore: add ignore rules");
+    assert.equal(cli(copyOf(pub), ["untrack", pub]).status, 0);
+    assert.equal(cli(copyOf(pub), ["repair", pub]).status, 0);
+    assert.equal(read(pub, ".gitignore"), own);
+    assert.match(git(pub, "ls-files"), /^\.gitignore$/m);
+    assert.doesNotMatch(cli(copyOf(pub), ["verify", pub]).stdout, /\.gitignore|kitchen files/);
+    write("notes\n", pub, "AGENTS.md");
+    git(pub, "add", "-f", "AGENTS.md");
+    assert.throws(() => git(pub, "commit", "-qm", "docs: add notes"));
+    assert.match(cli(copyOf(pub), ["verify", pub]).stdout, /kitchen files tracked by git \(1 found\)/);
+  });
 }
 
 function upgrade() {

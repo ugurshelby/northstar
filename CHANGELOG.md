@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.1 - 2026-12-25
+
+- A public repository that others clone can keep `.gitignore` in git: set `policies.gitignore` to `tracked` in `state.json`. `init`, `repair`, `untrack`, `verify` and the pre-commit hook respect it. The default stays `local`. Projects: run `repair` once after setting it, so the hook is refreshed.
+
 ## 5.0.0 - 2026-12-24
 
 - **Projects update themselves.** `sync` runs at session start, checks for a release at most about once a day and installs patch and minor versions. A major version is offered to the owner first. `policies.updates` switches between `auto`, `notify` and `off`. The CLI now goes online for this one purpose, and only to the Northstar repository.

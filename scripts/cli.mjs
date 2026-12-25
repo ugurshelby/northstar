@@ -39,6 +39,13 @@ const EXCLUDE_END = `# <<< ${NAME}`;
 const KITCHEN_TRACKED =
   /^(\.gitignore|AGENTS\.md|CLAUDE\.md|GEMINI\.md|ASSISTANT_NOTES\.md|QUALITY_GATES_AND_AUDIT\.md|\.cursorrules|\.windsurfrules|\.copilotignore|skills-lock\.json)$|^(\.work|\.agents|\.agent|\.claude|\.cursor|\.superpowers|\.github\/instructions)\/|^\.github\/copilot-instructions\.md$/;
 
+// A public repo that others clone may keep .gitignore in git: state.json -> policies.gitignore "tracked".
+const keepsGitignore = (state) => state?.policies?.gitignore === "tracked";
+const trackedKitchen = (project, state) =>
+  (git(project, ["ls-files"]) || "")
+    .split("\n")
+    .filter((f) => KITCHEN_TRACKED.test(f) && !(f === ".gitignore" && keepsGitignore(state)));
+
 const step = (text) => console.log(`  - ${text}`);
 const exists = (p) => fs.existsSync(p);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
@@ -274,26 +281,25 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   const state = exists(statePath) ? readJson(statePath) : null;
 
   if (isRepo) {
-    // 4. Ignore rules: .gitignore lists itself, kitchen patterns go to .git/info/exclude.
+    // 4. Ignore rules: .gitignore lists itself unless the project keeps it in git; kitchen patterns go to .git/info/exclude.
     const gi = path.join(project, ".gitignore");
     if (!exists(gi)) {
       fs.copyFileSync(path.join(TEMPLATES, "git", "gitignore"), gi);
       step("wrote .gitignore from the template");
     } else {
       let lines = readLines(gi);
-      if (!lines.some((l) => [".gitignore", "/.gitignore"].includes(l.trim()))) {
+      if (!keepsGitignore(state) && !lines.some((l) => [".gitignore", "/.gitignore"].includes(l.trim()))) {
         lines = [".gitignore", ...lines];
         step(".gitignore now lists itself");
       }
-      for (const must of [".env", ".env.*"]) {
-        if (!lines.includes(must)) {
-          lines.push(must);
-          step(`added ${must} to .gitignore`);
-        }
+      const missing = [".env", ".env.*"].filter((must) => !lines.includes(must));
+      for (const must of missing) step(`added ${must} to .gitignore`);
+      lines.push(...missing);
+      if (missing.length || !keepsGitignore(state)) {
+        // A negation only works after the pattern it negates, so keep it last.
+        lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
+        writeLf(gi, lines);
       }
-      // A negation only works after the pattern it negates, so keep it last.
-      lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
-      writeLf(gi, lines);
     }
     const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
     const exclude = path.join(gitDir, "info", "exclude");
@@ -391,7 +397,8 @@ function addSessionHook(project) {
 }
 
 function reportTracked(project, untrack) {
-  const files = (git(project, ["ls-files"]) || "").split("\n").filter((f) => KITCHEN_TRACKED.test(f));
+  const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
+  const files = trackedKitchen(project, exists(statePath) ? readJson(statePath) : null);
   if (!files.length) return;
   if (untrack) {
     for (const f of files) git(project, ["rm", "--cached", "--quiet", "--", f]);
@@ -538,7 +545,9 @@ function verifyProject(project, isRepo, check) {
   }
   if (!isRepo) return;
   const gi = path.join(project, ".gitignore");
-  check(readLines(gi).some((l) => [".gitignore", "/.gitignore"].includes(l.trim())), ".gitignore lists itself");
+  if (!keepsGitignore(state)) {
+    check(readLines(gi).some((l) => [".gitignore", "/.gitignore"].includes(l.trim())), ".gitignore lists itself");
+  }
   const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
   check(readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`)), `.git/info/exclude has the ${NAME} block`);
   const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
@@ -547,7 +556,7 @@ function verifyProject(project, isRepo, check) {
     const p = path.join(hookDir, hook);
     check(exists(p) && fs.readFileSync(p, "utf8").includes(NAME), `${hook} hook installed`);
   }
-  const tracked = (git(project, ["ls-files"]) || "").split("\n").filter((f) => KITCHEN_TRACKED.test(f));
+  const tracked = trackedKitchen(project, state);
   check(tracked.length === 0, `no kitchen files tracked by git (${tracked.length} found)`);
   if (state?.owner?.git_email) {
     check(git(project, ["config", "user.email"]) === state.owner.git_email, "git user.email matches the owner");

@@ -7,6 +7,10 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 bad=$(printf '%s\n' "$staged" \
   | grep -E '^(\.gitignore|AGENTS\.md|CLAUDE\.md|GEMINI\.md|ASSISTANT_NOTES\.md|QUALITY_GATES_AND_AUDIT\.md|\.cursorrules|\.windsurfrules|\.copilotignore|skills-lock\.json)$|^(\.work|\.agents|\.agent|\.claude|\.cursor|\.superpowers|\.github/instructions)/|^\.github/copilot-instructions\.md$|(^|/)\.env($|\.)|\.(pem|key|p12|pfx|har|dump)$|\.sql\.gz|(^|/)id_(rsa|ed25519|ecdsa)' \
   | grep -vE '(^|/)\.env\.example$')
+# A project may keep .gitignore in git (state.json: policies.gitignore "tracked").
+if grep -qE '"gitignore"[[:space:]]*:[[:space:]]*"tracked"' .agents/skills/northstar/state.json 2>/dev/null; then
+  bad=$(printf '%s\n' "$bad" | grep -vx '\.gitignore')
+fi
 if [ -n "$bad" ]; then
   echo "northstar: these files must stay local (kitchen or secret):" >&2
   printf '%s\n' "$bad" >&2

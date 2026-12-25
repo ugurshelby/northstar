@@ -1,6 +1,6 @@
 {
   "name": "northstar",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "An operating system for AI coding agents: owner brief, autonomy levels, phases, quality gates, security tiers and vetted skills, installed into any project.",
   "license": "MIT",
   "private": true,

@@ -7,7 +7,7 @@
   "agents": [],
   "owner": { "language": "", "tech_level": "none", "git_name": "", "git_email": "", "first_name": "" },
   "languages": { "rules": "en", "comments": "", "readme": "", "commits": "en", "ui": "" },
-  "policies": { "autonomy": "balanced", "push": "ask", "updates": "auto", "branching": "short-lived", "ai_terms_in_commits": false },
+  "policies": { "autonomy": "balanced", "push": "ask", "updates": "auto", "branching": "short-lived", "gitignore": "local", "ai_terms_in_commits": false },
   "security": { "tier": "", "facets": [] },
   "design": { "applies": false, "direction": "", "project_skill": "", "skills": [], "decided": "" },
   "skills": [],

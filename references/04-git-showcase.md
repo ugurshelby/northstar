@@ -25,6 +25,8 @@ Two local files do the ignoring, and neither is committed:
 
 `scripts/cli.mjs` writes both, between `# >>> northstar` / `# <<< northstar` markers so re-runs replace the block instead of duplicating it.
 
+**Exception:** a public repository that other people clone and run may keep `.gitignore` in git, because it also keeps their env files out of their commits. Set `policies.gitignore` to `tracked` in `state.json`. The CLI and the hook then leave the file alone; kitchen files still stay local.
+
 Consequences to keep in mind:
 - A fresh clone on another machine has no ignore rules. Run `node .agents/skills/northstar/scripts/cli.mjs repair` right after cloning, before the first `git add`.
 - If `.gitignore` or kitchen files are already tracked, untrack them without deleting the local copies: `git rm --cached <path>` (for folders `git rm -r --cached <path>`), then commit with a neutral message such as `chore: stop tracking local tooling files`. The next push removes them from the remote tree. Older commits still contain them; rewriting history (`git filter-repo` plus force push) happens only on the owner's explicit order in the current conversation.

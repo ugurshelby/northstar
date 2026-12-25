@@ -26,7 +26,7 @@ From then on the mode table in `SKILL.md` routes every session to OPERATE. Nothi
   "agents": ["claude-code", "codex", "cursor"],
   "owner": { "language": "en", "tech_level": "none|some|dev", "git_name": "", "git_email": "", "first_name": "" },
   "languages": { "rules": "en", "comments": "en", "readme": "en", "commits": "en", "ui": "en" },
-  "policies": { "autonomy": "guided|balanced|autonomous", "push": "ask|auto-when-green", "updates": "auto|notify|off", "branching": "main-only|short-lived", "ai_terms_in_commits": false },
+  "policies": { "autonomy": "guided|balanced|autonomous", "push": "ask|auto-when-green", "updates": "auto|notify|off", "branching": "main-only|short-lived", "gitignore": "local|tracked", "ai_terms_in_commits": false },
   "security": { "tier": "T0|T1|T2|T3", "facets": [] },
   "design": { "applies": true, "direction": "", "project_skill": "", "skills": [], "decided": "YYYY-MM-DD" },
   "skills": [{ "name": "", "source": "owner/repo", "ref": "<commit>", "installed": "YYYY-MM-DD", "purpose": "", "phase": "" }],
