@@ -5,6 +5,8 @@
 [![verify](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml/badge.svg)](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+<img src="docs/northstar.png" width="1280" height="640" alt="Long exposure of a night sky: trails named after coding agents circle a fixed pole star named Your project. Headline: Everything moves. Your project keeps its bearings.">
+
 Coding with AI agents means keeping up: a new model every few weeks, a new skill every day, and a fresh session that has forgotten yesterday's decisions. Northstar does the keeping up. Install it once in a project. It learns the project, gives your agent clear rules and a memory, and then updates itself as the field moves.
 
 Works with Claude Code, Codex, Cursor, Antigravity, Copilot and anything else that reads `AGENTS.md`. Free and open source.
@@ -164,6 +166,7 @@ templates/      files the install writes into a project
 skills/         first-party skills: appshot (store, README, social and ad images)
 scripts/        cli.mjs: init, sync, propose, repair, verify
 showcase/       real outputs with their test conditions
+docs/           the project page
 commands/       Claude Code plugin owner commands
 hooks/          Claude Code plugin session-start check
 .claude-plugin/ plugin manifest and marketplace entry

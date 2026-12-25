@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northstar: one brief, plan and memory for every coding agent</title>
+<meta name="description" content="Northstar gives every coding agent the same brief, plan and memory, so switching tools doesn't mean starting over. Free and open source.">
+<meta name="theme-color" content="#0b1220">
+<meta property="og:title" content="Northstar">
+<meta property="og:description" content="Everything moves. Your project keeps its bearings.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ugurshelby.github.io/northstar/">
+<meta property="og:image" content="https://ugurshelby.github.io/northstar/northstar.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Cpath d='M16 4l2.300 9.700L28 16l-9.700 2.300L16 28l-2.300-9.700L4 16l9.700-2.300z' fill='%23ffd9a0'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l2.700 11.300L30 16l-11.300 2.700L16 30l-2.700-11.300L2 16l11.300-2.700z"/></svg>Northstar</a>
+  <a class="quiet" href="https://github.com/ugurshelby/northstar">GitHub</a>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <canvas class="sky" data-sky="hero" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1><span>Everything moves.</span> <span>Your project keeps its bearings.</span></h1>
+      <p>Northstar gives every coding agent the same brief, plan and memory, so switching tools doesn't mean starting over.</p>
+      <div class="actions">
+        <a class="button" href="#install">Install Northstar</a>
+        <a class="quiet" href="#files">See what it writes</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="files wrap" id="files">
+    <h2>Any agent can pick up where the last one stopped</h2>
+    <p class="lead">These files live in your project. Each session starts by reading them, whether you open Claude Code, Codex, Cursor or something new.</p>
+
+    <div class="reader">
+      <div class="tabs" role="tablist" aria-label="Project files">
+        <button role="tab" id="t-brief" aria-controls="p-brief" aria-selected="true">BRIEF.md</button>
+        <button role="tab" id="t-plan" aria-controls="p-plan" aria-selected="false" tabindex="-1">PLAN.md</button>
+        <button role="tab" id="t-dec" aria-controls="p-dec" aria-selected="false" tabindex="-1">DECISIONS.md</button>
+        <button role="tab" id="t-open" aria-controls="p-open" aria-selected="false" tabindex="-1">OPEN.md</button>
+      </div>
+      <div class="sheet" role="tabpanel" id="p-brief" aria-labelledby="t-brief" tabindex="0">
+        <p class="why">What you want, in your words. "Done" is checked against it.</p>
+        <div class="doc">
+          <h3>Goal</h3>
+          <p>Let people book a seat in a pottery class without phoning the studio.</p>
+          <h3>Features</h3>
+          <dl>
+            <div><dt>Book a seat</dt><dd>Must. Done when a visitor can book from a phone and gets a confirmation.</dd></div>
+            <div><dt>Waiting list</dt><dd>Should. Done when a freed seat is offered to the next person.</dd></div>
+          </dl>
+          <h3>Out of scope</h3>
+          <p>Selling pots. Gift cards, for now.</p>
+        </div>
+      </div>
+      <div class="sheet" role="tabpanel" id="p-plan" aria-labelledby="t-plan" tabindex="0">
+        <p class="why">Where the work stands, so the next session knows its first step.</p>
+        <div class="doc">
+          <h3>Now</h3>
+          <p>Booking works on the preview. Next: the confirmation email.</p>
+          <h3>Steps</h3>
+          <ul class="checks">
+            <li class="done">Class calendar</li>
+            <li class="done">Seat limit per class</li>
+            <li>Confirmation email</li>
+            <li>Waiting list</li>
+          </ul>
+          <h3>Handoff</h3>
+          <p>The email text is written. Sending is not tested yet.</p>
+        </div>
+      </div>
+      <div class="sheet" role="tabpanel" id="p-dec" aria-labelledby="t-dec" tabindex="0">
+        <p class="why">What was settled and why, so nobody argues it again.</p>
+        <div class="doc">
+          <h3>Decisions</h3>
+          <dl>
+            <div><dt>No phone number on the form</dt><dd>Members didn't like being called. Email is enough.</dd></div>
+            <div><dt>Twelve seats per class</dt><dd>The studio has twelve wheels.</dd></div>
+            <div><dt>Pay at the studio</dt><dd>Online payment waits until bookings are steady.</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="sheet" role="tabpanel" id="p-open" aria-labelledby="t-open" tabindex="0">
+        <p class="why">Questions that wait for you, while other work carries on.</p>
+        <div class="doc">
+          <h3>Waiting for the owner</h3>
+          <dl>
+            <div><dt>How late can someone cancel?</dt><dd>Options: 24 or 48 hours before. The agent leans to 24, because the waiting list can fill the seat.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <p class="note">An example project. The files stay on your machine: local git hooks keep them, and your env files, out of commits.</p>
+  </section>
+
+  <section class="dial">
+    <div class="wrap dial-grid">
+      <div class="gauge" aria-hidden="true">
+        <svg viewBox="0 0 400 400">
+          <g id="arcs" fill="none" stroke-linecap="round"></g>
+          <path class="pole" d="M200 172l6.600 21.400L228 200l-21.400 6.600L200 228l-6.600-21.400L172 200l21.400-6.600z"/>
+        </svg>
+      </div>
+      <div class="dial-text">
+        <h2>Choose how far it goes alone</h2>
+        <fieldset class="choice">
+          <legend class="sr">How independent the agent is</legend>
+          <label><input type="radio" name="level" value="0"><span>Check with me</span></label>
+          <label><input type="radio" name="level" value="1" checked><span>Ask me the big things</span></label>
+          <label><input type="radio" name="level" value="2"><span>Run with it</span></label>
+        </fieldset>
+        <dl class="level" aria-live="polite">
+          <div><dt>It asks before</dt><dd id="asks">Product choices your brief doesn't settle, and releases.</dd></div>
+          <div><dt>It reports</dt><dd id="reports">After each finished feature.</dd></div>
+        </dl>
+        <p class="always"><strong>These always wait for you:</strong> spending money, deleting user data, the first public launch, and legal or privacy choices.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="proof wrap">
+    <h2>It shows you that it works</h2>
+    <blockquote>
+      <p>The waitlist works on the preview. <em>I joined with a test address and received the confirmation.</em> Next is the pricing section.</p>
+    </blockquote>
+    <p class="note">An example in the reporting style Northstar asks for: the result first, then the check behind it.</p>
+  </section>
+
+  <section class="models">
+    <div class="wrap">
+      <div class="pair">
+        <figure class="a"><img src="thermostat-opus.webp" width="900" height="620" loading="lazy" alt="Dark thermostat with a glowing orange dial"><figcaption><strong>Claude Opus 5.5</strong> led for physical feel and smooth use</figcaption></figure>
+        <figure class="b"><img src="thermostat-astra.webp" width="900" height="620" loading="lazy" alt="Light thermostat with a dark dial and orange temperature ticks"><figcaption><strong>GPT-6.2 Astra</strong> led for design and minimalism</figcaption></figure>
+      </div>
+      <h2>Same brief, two models, two strengths</h2>
+      <p class="lead">Northstar carries a dated table of which model to try first for each kind of job. These two thermostats come from our blind test of seven models in November 2026.</p>
+      <p class="note">The test compares models. It does not measure the effect of Northstar. <a href="https://github.com/ugurshelby/northstar/blob/main/showcase/README.md">Test conditions</a> and <a href="https://github.com/ugurshelby/northstar/blob/main/models/ROUTING.md">the current table</a>.</p>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <canvas class="sky" data-sky="install" aria-hidden="true"></canvas>
+    <div class="install-text">
+      <h2>Give your project a fixed point</h2>
+      <p class="lead">Run this with your project's path. Then open the project in your agent and say <strong>"install Northstar"</strong>.</p>
+      <div class="command">
+        <code id="cmd" tabindex="0">npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project</code>
+        <button class="button" type="button" id="copy">Copy</button>
+      </div>
+      <p class="sr" id="copied" role="status"></p>
+      <ul class="facts">
+        <li>Free and open source, MIT license. Needs Node 18 and git.</li>
+        <li>Installing leaves your app's code alone and pushes nothing.</li>
+        <li>Small updates install themselves. Big ones ask you first.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <a class="quiet" href="https://github.com/ugurshelby/northstar">Source</a>
+  <a class="quiet" href="https://github.com/ugurshelby/northstar/blob/main/CHANGELOG.md">Changelog</a>
+  <a class="quiet" href="https://github.com/ugurshelby/northstar/blob/main/SECURITY.md">Security</a>
+  <a class="quiet" href="https://github.com/ugurshelby/northstar/blob/main/LICENSE">License</a>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
