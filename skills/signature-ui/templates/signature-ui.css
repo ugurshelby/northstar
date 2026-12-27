@@ -1,0 +1,887 @@
+/* signature-ui: seven patterns, plain CSS. Copy only the sections you use.
+   Point the variables at the project's own tokens; see SKILL.md, "Token map". */
+
+:root {
+  --sig-bg: oklch(14.5% 0.012 265);
+  --sig-sunken: oklch(11% 0.01 265);
+  --sig-surface: oklch(20.5% 0.016 265);
+  --sig-surface-2: oklch(25.5% 0.02 265);
+  --sig-edge: oklch(33% 0.022 265);
+  --sig-text: oklch(96.5% 0.003 265);
+  --sig-muted: oklch(74% 0.02 265);
+  --sig-accent: oklch(68% 0.16 250);
+  --sig-accent-2: oklch(66% 0.15 285);
+  --sig-accent-text: oklch(76% 0.13 250);
+  --sig-on-accent: oklch(15% 0.02 265);
+  --sig-rim: rgb(255 255 255 / 0.1);
+  --sig-rim-strong: rgb(255 255 255 / 0.24);
+  --sig-shadow: rgb(0 0 0 / 0.62);
+  --sig-hot: #fff;
+  --sig-veil: 0 0 0; /* rgb channels, used with an alpha */
+  --sig-on-veil: #fff;
+  --sig-vignette: rgb(0 0 0 / 0.55);
+  --sig-light-1: 24%;
+  --sig-light-2: 16%;
+  --sig-light-3: 7%;
+  --sig-cover: 0.3;
+  --sig-font-ui: system-ui, sans-serif;
+  --sig-font-display: var(--sig-font-ui);
+  --sig-font-data: ui-monospace, monospace;
+  --sig-radius: 18px;
+  --sig-radius-s: 9px;
+  --sig-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- 1. Tactile press ---------- */
+
+.sig-press,
+.sig-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 250ms var(--sig-ease),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 250ms ease;
+}
+
+/* Down fast, back slowly: that difference is the feel. */
+.sig-press:active:not(:disabled, [aria-disabled="true"]),
+.sig-btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(var(--sig-press, 0.98));
+  transition-duration: 80ms;
+}
+
+.sig-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--sig-edge);
+  border-radius: var(--sig-radius-s);
+  background: transparent;
+  color: var(--sig-text);
+  font: 500 0.875rem/1 var(--sig-font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sig-btn::after { /* 44 px touch area without changing the look */
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.sig-btn--solid {
+  border-color: transparent;
+  background: var(--sig-accent);
+  color: var(--sig-on-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+
+.sig-btn--quiet { border-color: transparent; color: var(--sig-muted); }
+.sig-btn--icon { --sig-press: 0.96; width: 40px; padding: 0; }
+.sig-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (hover: hover) and (pointer: fine) {
+  .sig-btn:hover:not(:disabled, :active) {
+    background: color-mix(in oklab, var(--sig-text) 7%, transparent);
+    color: var(--sig-text);
+  }
+  .sig-btn--solid:hover:not(:disabled, :active) {
+    background: color-mix(in oklab, var(--sig-accent) 88%, white);
+    color: var(--sig-on-accent);
+    transform: translateY(-1px);
+    box-shadow:
+      0 6px 20px -4px color-mix(in oklab, var(--sig-accent) 40%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+}
+
+.sig-btn:focus-visible,
+.sig-press:focus-visible {
+  outline: 2px solid var(--sig-accent-text);
+  outline-offset: 2px;
+}
+
+/* ---------- Card, shared by the other patterns ---------- */
+
+.sig-card {
+  border: 1px solid var(--sig-edge);
+  border-top-color: color-mix(in oklab, var(--sig-rim-strong) 45%, var(--sig-edge));
+  border-radius: var(--sig-radius);
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklab, white 3.5%, var(--sig-surface)),
+    var(--sig-surface) 52%
+  );
+  box-shadow:
+    inset 0 1px 0 var(--sig-rim),
+    0 16px 34px -22px var(--sig-shadow);
+}
+
+.sig-label {
+  margin: 0;
+  color: var(--sig-muted);
+  font: 600 0.75rem/1.4 var(--sig-font-data);
+  letter-spacing: 0.08em;
+}
+
+/* ---------- 2. Column chart ---------- */
+
+.sig-chart { --sig-bar-gap: 4px; min-width: 0; }
+
+.sig-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sig-bar-gap);
+  height: 132px;
+  padding-top: 20px;
+}
+
+/* The whole height is the target, so a tiny value is easy to reach. */
+.sig-chart__col {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  height: 100%;
+  outline: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sig-chart__bar {
+  position: relative;
+  width: 100%;
+  height: var(--h);
+  min-height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(
+    var(--sig-accent),
+    color-mix(in oklab, var(--sig-accent) 38%, transparent)
+  );
+  opacity: var(--o);
+  transform-origin: bottom;
+  transition: transform 150ms var(--sig-ease), box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Gradients cannot be transitioned; the lit version fades in on top. */
+.sig-chart__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--sig-hot), var(--sig-accent));
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.sig-chart__col[data-peak] .sig-chart__bar {
+  box-shadow: 0 0 12px color-mix(in oklab, var(--sig-accent) 35%, transparent);
+}
+
+.sig-chart__col[data-peak]::before {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--h) + 8px);
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sig-accent-text);
+  transform: translateX(-50%);
+}
+
+.sig-chart__col[data-active] .sig-chart__bar {
+  opacity: 1;
+  transform: scaleY(1.06);
+  box-shadow: 0 0 20px color-mix(in oklab, var(--sig-accent) 65%, transparent);
+}
+
+.sig-chart__col[data-active] .sig-chart__bar::after { opacity: 1; }
+
+.sig-chart__col:focus-visible .sig-chart__bar {
+  outline: 2px solid var(--sig-text);
+  outline-offset: 2px;
+}
+
+.sig-chart__tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  padding: 7px 11px;
+  border: 1px solid var(--sig-edge);
+  border-radius: var(--sig-radius-s);
+  background: color-mix(in oklab, var(--sig-surface-2) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: inset 0 1px 0 var(--sig-rim), 0 10px 26px -8px var(--sig-shadow);
+  color: var(--sig-muted);
+  font: 0.75rem/1.35 var(--sig-font-data);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: sig-tip 130ms var(--sig-ease);
+}
+
+.sig-chart__tip b { display: block; color: var(--sig-text); }
+.sig-chart__tip[data-edge="start"] { left: 0; translate: 0 0; }
+.sig-chart__tip[data-edge="end"] { right: 0; left: auto; translate: 0 0; }
+
+@keyframes sig-tip { from { opacity: 0; transform: translateY(4px); } }
+
+.sig-chart__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in oklab, var(--sig-edge) 70%, transparent);
+  color: var(--sig-muted);
+  font: 0.6875rem/1.3 var(--sig-font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) { .sig-chart { --sig-bar-gap: 2px; } }
+
+/* ---------- 3. Panel, toggles, ranked list ---------- */
+
+.sig-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+/* Two slow lights that give the glass something to refract. */
+.sig-panel__flow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sig-panel__flow::before,
+.sig-panel__flow::after {
+  content: "";
+  position: absolute;
+  width: 72%;
+  height: 340px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--sig-accent) var(--sig-light-1), transparent),
+    transparent
+  );
+  animation: sig-flow 20s ease-in-out infinite alternate;
+}
+
+.sig-panel__flow::before { top: -30px; left: 0; }
+
+.sig-panel__flow::after {
+  right: -12%;
+  bottom: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--sig-accent-2) var(--sig-light-2), transparent),
+    transparent
+  );
+  animation-duration: 24s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes sig-flow {
+  from { transform: translate(-4%, -3%); }
+  50% { transform: translate(8%, 6%) scale(1.06); }
+  to { transform: translate(14%, -2%); }
+}
+
+.sig-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.sig-panel__figures {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 28px 0 32px;
+}
+
+/* Level 3: once per screen. */
+.sig-focus {
+  position: relative;
+  max-width: 100%;
+  padding: clamp(18px, 3vw, 26px) clamp(26px, 5vw, 48px);
+  border: 1px solid color-mix(in oklab, var(--sig-accent) 34%, var(--sig-edge));
+  border-top-color: var(--sig-rim-strong);
+  border-radius: calc(var(--sig-radius) + 4px);
+  background: linear-gradient(
+    148deg,
+    color-mix(in oklab, white 9%, var(--sig-surface-2)),
+    color-mix(in oklab, var(--sig-accent) 14%, var(--sig-surface)) 48%,
+    var(--sig-surface)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--sig-rim-strong),
+    0 20px 46px -18px color-mix(in oklab, var(--sig-accent) 40%, var(--sig-shadow));
+  text-align: center;
+}
+
+.sig-focus__value {
+  margin: 0 0 6px;
+  padding-bottom: 0.06em; /* room for old-style digits in the gradient */
+  color: var(--sig-text);
+  font: 700 clamp(2.6rem, 8vw, 4.6rem)/1.1 var(--sig-font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .sig-focus__value[data-gradient] {
+    background: linear-gradient(var(--sig-text), var(--sig-accent-text) 92%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.sig-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.sig-stat {
+  position: relative;
+  padding: 12px 16px 12px 18px;
+  border: 1px solid color-mix(in oklab, var(--sig-edge) 75%, transparent);
+  border-radius: calc(var(--sig-radius) - 4px);
+  background: color-mix(in oklab, var(--sig-surface-2) 45%, transparent);
+  box-shadow: inset 0 1px 0 var(--sig-rim);
+}
+
+.sig-stat::before {
+  content: "";
+  position: absolute;
+  inset: 22% auto 22% 0;
+  width: 2.5px;
+  border-radius: 3px;
+  background: var(--sig-accent);
+}
+
+.sig-stat b {
+  display: block;
+  font: 600 1.6rem/1.15 var(--sig-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Toggle: sunken track, sliding pill. */
+.sig-seg {
+  position: relative;
+  display: inline-flex;
+  gap: 3px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--sig-edge);
+  border-radius: 999px;
+  background: var(--sig-sunken);
+  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--sig-shadow) 70%, transparent);
+}
+
+.sig-seg__pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--w, 0);
+  border: 1px solid color-mix(in oklab, var(--sig-accent) 40%, var(--sig-edge));
+  border-top-color: var(--sig-rim-strong);
+  border-radius: inherit;
+  background: linear-gradient(
+    148deg,
+    color-mix(in oklab, white 12%, var(--sig-surface-2)),
+    color-mix(in oklab, var(--sig-accent) 24%, var(--sig-surface-2)) 55%,
+    var(--sig-surface-2)
+  );
+  box-shadow: inset 0 1px 0 var(--sig-rim-strong), 0 4px 12px -4px var(--sig-shadow);
+  transform: translateX(var(--x, 0));
+}
+
+/* Set by the script after the first measurement, so the pill does not fly in. */
+.sig-seg[data-ready] .sig-seg__pill {
+  transition: transform 350ms cubic-bezier(0.3, 1.18, 0.4, 1), width 350ms var(--sig-ease);
+}
+
+.sig-seg button {
+  position: relative;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--sig-muted);
+  font: 600 0.8125rem/1 var(--sig-font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms ease, transform 250ms var(--sig-ease);
+}
+
+.sig-seg button::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.sig-seg button[aria-pressed="true"],
+.sig-seg button[aria-current] { color: var(--sig-text); }
+.sig-seg button:active { transform: scale(0.96); transition-duration: 80ms; }
+.sig-seg button:focus-visible { outline: 2px solid var(--sig-accent-text); outline-offset: 1px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .sig-seg button:hover { color: var(--sig-text); }
+}
+
+@media (max-width: 560px) {
+  .sig-seg[data-wide] { display: flex; width: 100%; }
+  .sig-seg[data-wide] button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+}
+
+/* Ranked list. --rows is the longest list, so switching never moves the page. */
+.sig-stage {
+  --sig-row: 66px;
+  min-height: calc(var(--rows, 0) * var(--sig-row));
+  overflow-x: clip;
+  overflow-anchor: none;
+}
+
+.sig-list { margin: 0; padding: 0; list-style: none; }
+
+.sig-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  height: var(--sig-row, 66px);
+  padding: 0 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--sig-edge) 55%, transparent);
+  border-radius: var(--sig-radius-s);
+  --sig-press: 0.99;
+}
+
+.sig-row:last-child { border-bottom-color: transparent; }
+
+.sig-row::before { /* accent bar, optional: add data-bar to the list */
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--sig-accent);
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition: opacity 180ms ease, transform 180ms var(--sig-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sig-row:hover { background: color-mix(in oklab, var(--sig-text) 6%, transparent); }
+  .sig-list[data-bar] .sig-row:hover:not(:active) { transform: translateX(3px); }
+  .sig-list[data-bar] .sig-row:hover::before { opacity: 1; transform: none; }
+}
+
+.sig-row__rank,
+.sig-row__value {
+  color: var(--sig-muted);
+  font: 0.75rem/1 var(--sig-font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-row__rank { font-weight: 700; text-align: right; }
+
+.sig-row__img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--sig-surface-2);
+  object-fit: cover;
+}
+
+.sig-row__img[data-round] { border-radius: 50%; }
+.sig-row__text { display: grid; gap: 3px; min-width: 0; }
+
+.sig-row__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sig-row__name { font-size: 0.875rem; font-weight: 600; }
+.sig-row__sub { color: var(--sig-muted); font-size: 0.75rem; }
+
+@media (max-width: 560px) {
+  .sig-row { grid-template-columns: 1.6rem 40px minmax(0, 1fr) auto; gap: 11px; padding: 0 6px; }
+}
+
+/* Entry after a switch; --dir is 1 or -1, --i the row number. */
+.sig-list[data-enter] { animation: sig-side 220ms var(--sig-ease); }
+.sig-list[data-enter] .sig-row {
+  animation: sig-rise 200ms min(calc(var(--i, 0) * 24ms), 100ms) var(--sig-ease) backwards;
+}
+@keyframes sig-side { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 12px)); } }
+@keyframes sig-rise { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---------- 4. Flowing strip ---------- */
+
+.sig-strip { position: relative; }
+
+.sig-strip__view {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.sig-strip__track {
+  display: flex;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sig-strip[data-ready] .sig-strip__track {
+  animation: sig-strip var(--sig-strip-time, 40s) linear infinite;
+}
+
+/* Exactly half: the track holds two equal halves. */
+@keyframes sig-strip { to { transform: translateX(-50%); } }
+
+.sig-strip__view:hover .sig-strip__track,
+.sig-strip__view:focus-within .sig-strip__track,
+.sig-strip[data-paused] .sig-strip__track,
+.sig-strip[data-away] .sig-strip__track { animation-play-state: paused; }
+
+/* Spacing is padding, not gap, or the loop jumps. */
+.sig-strip__item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  color: var(--sig-muted);
+  font: 0.875rem/1 var(--sig-font-data);
+  white-space: nowrap;
+}
+
+.sig-strip__item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.sig-strip__pause { margin-top: 8px; }
+
+/* ---------- 5. Image archive ---------- */
+
+.sig-archive { display: grid; gap: 48px; }
+.sig-group { display: grid; gap: 16px; }
+
+.sig-group__head { display: flex; align-items: center; gap: 16px; }
+.sig-group__head::after { content: ""; flex: 1; border-top: 1px solid var(--sig-edge); }
+
+.sig-group__title {
+  margin: 0;
+  font: 700 1.875rem/1 var(--sig-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-group__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 12px;
+}
+
+.sig-cover-card {
+  --sig-press: 0.99;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 100px;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--sig-edge);
+  border-radius: calc(var(--sig-radius) - 6px);
+  background: var(--sig-surface);
+  color: inherit;
+  font-family: var(--sig-font-ui);
+  text-decoration: none;
+}
+
+.sig-cover-card--wide {
+  flex-direction: row;
+  align-items: flex-end;
+  min-height: 118px;
+  border-top: 2px solid var(--sig-accent);
+}
+
+.sig-cover-card img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Small cards get a weaker cover: less room, less contrast to spare. */
+  opacity: calc(var(--sig-cover) * 0.74);
+  -webkit-mask-image: linear-gradient(105deg, transparent 8%, #000 62%);
+  mask-image: linear-gradient(105deg, transparent 8%, #000 62%);
+  transition: opacity 200ms ease;
+}
+
+.sig-cover-card--wide img { opacity: var(--sig-cover); }
+.sig-cover-card__title { font-weight: 600; }
+.sig-cover-card--wide .sig-cover-card__title { font: 700 2rem/1 var(--sig-font-display); }
+.sig-cover-card__go { color: var(--sig-text); font: 0.75rem/1.3 var(--sig-font-data); }
+
+@media (hover: hover) and (pointer: fine) {
+  .sig-cover-card:hover { border-color: color-mix(in oklab, var(--sig-accent) 50%, var(--sig-edge)); }
+  .sig-cover-card:hover:not(:active) { transform: translateY(-1px); }
+  .sig-cover-card--wide:hover:not(:active) { transform: translateY(-2px); }
+  .sig-cover-card:hover img { opacity: calc(var(--sig-cover) * 1.13); }
+  .sig-cover-card--wide:hover img { opacity: calc(var(--sig-cover) * 1.4); }
+}
+
+/* Feature variant: softly blurred image that clears on hover. */
+.sig-feature { min-height: 128px; }
+/* z-index -2: the veil (::before, -1) lies between image and text */
+.sig-feature img {
+  z-index: -2;
+  object-position: 80% center;
+  opacity: 0.42;
+  filter: blur(1.5px) saturate(1.2);
+  transform: scale(1.02);
+  -webkit-mask-image: none;
+  mask-image: none;
+  transition: opacity 300ms ease, filter 300ms ease, transform 400ms var(--sig-ease);
+}
+.sig-feature::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    95deg,
+    color-mix(in oklab, var(--sig-surface) 96%, transparent),
+    color-mix(in oklab, var(--sig-surface) 85%, transparent) 42%,
+    color-mix(in oklab, var(--sig-surface) 46%, transparent) 75%,
+    color-mix(in oklab, var(--sig-surface) 22%, transparent)
+  );
+}
+@media (hover: hover) and (pointer: fine) {
+  .sig-feature:hover img { opacity: 0.62; filter: none; transform: scale(1.06); }
+}
+
+/* ---------- 6. Lit background ---------- */
+
+.sig-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--sig-bg);
+  color: var(--sig-text);
+  font-family: var(--sig-font-ui);
+}
+
+.sig-lit {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sig-lit[data-fixed] { position: fixed; }
+
+/* Past the edge, so the drift never shows a seam. */
+.sig-lit i { position: absolute; inset: -6%; }
+
+.sig-lit i:nth-child(1) {
+  background: radial-gradient(940px 580px at 8% -2%, color-mix(in oklab, var(--sig-accent) var(--sig-light-1), transparent), transparent 66%);
+  animation: sig-drift 28s ease-in-out infinite alternate;
+}
+.sig-lit i:nth-child(2) {
+  background: radial-gradient(860px 540px at 92% 94%, color-mix(in oklab, var(--sig-accent-2) var(--sig-light-2), transparent), transparent 64%);
+  animation: sig-drift 34s ease-in-out infinite alternate-reverse;
+}
+.sig-lit i:nth-child(3) {
+  background: radial-gradient(620px 420px at 86% 6%, color-mix(in oklab, var(--sig-accent-2) var(--sig-light-3), transparent), transparent 60%);
+  animation: sig-drift 46s ease-in-out infinite alternate;
+}
+.sig-lit i:nth-child(4) {
+  inset: 0;
+  background: radial-gradient(ellipse 118% 88% at 50% 42%, transparent 45%, var(--sig-vignette));
+}
+
+@keyframes sig-drift { to { transform: translate(2%, 3%) scale(1.04); } }
+
+/* ---------- 7. Progressive blur ---------- */
+
+.sig-media {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--sig-radius);
+  box-shadow: 0 18px 42px -14px var(--sig-shadow);
+}
+
+/* The radius is repeated on image and blur: a blurred child can escape the parent's rounded clip. */
+.sig-media > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.sig-pblur, .sig-pblur i, .sig-pblur::after { border-radius: 0 0 var(--sig-radius) var(--sig-radius); }
+
+.sig-media::after { /* light on the edge, above the image */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.sig-pblur {
+  position: absolute;
+  inset: var(--sig-blur-from, 36%) 0 0; /* about twice the height of the text */
+  pointer-events: none;
+}
+
+.sig-pblur:not(.sig-pblur--stack) {
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  background: linear-gradient(transparent, rgb(var(--sig-veil) / 0.64) 44%, rgb(var(--sig-veil) / 0.88));
+  -webkit-mask-image: linear-gradient(transparent, #000 42%);
+  mask-image: linear-gradient(transparent, #000 42%);
+}
+
+.sig-pblur--stack i {
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(var(--b)) saturate(1.05);
+  backdrop-filter: blur(var(--b)) saturate(1.05);
+  -webkit-mask-image: linear-gradient(transparent var(--from), #000 var(--to));
+  mask-image: linear-gradient(transparent var(--from), #000 var(--to));
+}
+.sig-pblur--stack i:nth-child(1) { --b: 2px; --from: 0%; --to: 22%; }
+.sig-pblur--stack i:nth-child(2) { --b: 5px; --from: 12%; --to: 38%; }
+.sig-pblur--stack i:nth-child(3) { --b: 10px; --from: 26%; --to: 56%; }
+.sig-pblur--stack i:nth-child(4) { --b: 20px; --from: 42%; --to: 78%; }
+.sig-pblur--stack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, rgb(var(--sig-veil) / 0.64) 44%, rgb(var(--sig-veil) / 0.88));
+}
+
+.sig-media__text {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  color: var(--sig-on-veil);
+}
+
+.sig-media__text > * { margin: 0; }
+.sig-media__text small { font: 600 0.6875rem/1.4 var(--sig-font-data); letter-spacing: 0.1em; opacity: 0.85; }
+.sig-media__text strong { font-size: 1.15rem; line-height: 1.2; letter-spacing: -0.015em; }
+
+.sig-media__text p {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  opacity: 0.9;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Hero panel that takes on the colour of its picture. */
+.sig-plate { position: relative; isolation: isolate; overflow: hidden; }
+.sig-plate__art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+  transform: scale(1.06);
+}
+.sig-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(48px) saturate(1.25);
+  backdrop-filter: blur(48px) saturate(1.25);
+  background: linear-gradient(
+    115deg,
+    color-mix(in oklab, var(--sig-surface) 42%, transparent),
+    color-mix(in oklab, var(--sig-surface) 86%, transparent) 44%,
+    color-mix(in oklab, var(--sig-surface) 95%, transparent)
+  );
+}
+
+/* ---------- Preferences ---------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  .sig-chart__tip { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--sig-surface-2); }
+  .sig-panel__flow { display: none; }
+  .sig-stat { background: var(--sig-surface-2); }
+  .sig-pblur, .sig-pblur i, .sig-plate::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .sig-pblur::before { content: ""; position: absolute; inset: 46% 0 0; background: rgb(var(--sig-veil) / 0.6); }
+  .sig-plate::before { background: color-mix(in oklab, var(--sig-surface) 92%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sig-lit.sig-lit i:nth-child(n),
+  .sig-panel__flow::before,
+  .sig-panel__flow::after,
+  .sig-list[data-enter],
+  .sig-list[data-enter] .sig-row,
+  .sig-chart__tip,
+  .sig-strip[data-ready] .sig-strip__track { animation: none; }
+
+  .sig-strip__view { overflow-x: auto; }
+  .sig-strip [data-copy], .sig-strip__pause { display: none; }
+
+  .sig-seg[data-ready] .sig-seg__pill, .sig-seg button { transition: none; }
+
+  .sig-btn.sig-btn, .sig-press.sig-press, .sig-seg button:active,
+  .sig-list[data-bar] .sig-row.sig-row,
+  .sig-cover-card.sig-cover-card, .sig-cover-card--wide.sig-cover-card,
+  .sig-feature.sig-feature img,
+  .sig-chart__col[data-active] .sig-chart__bar { transform: none !important; }
+}
+
+@media (forced-colors: active) {
+  .sig-chart__bar { background: CanvasText; opacity: 1; }
+  .sig-chart__col[data-active] .sig-chart__bar { background: Highlight; }
+  .sig-seg__pill { background: none; border: 2px solid Highlight; }
+}

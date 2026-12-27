@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.0 - 2026-12-27
+
+- New first-party `signature-ui` skill in `skills/`: seven interface patterns with dependency-free CSS and JavaScript, adapted to each project's own design language. Tactile press, column chart, panel with sliding toggles and ranked list, flowing strip, image archive, lit background and progressive blur, plus a demo page in three themes. The design guide and the design reference point to it.
+
 ## 5.0.1 - 2026-12-25
 
 - A public repository that others clone can keep `.gitignore` in git: set `policies.gitignore` to `tracked` in `state.json`. `init`, `repair`, `untrack`, `verify` and the pre-commit hook respect it. The default stays `local`. Projects: run `repair` once after setting it, so the hook is refreshed.

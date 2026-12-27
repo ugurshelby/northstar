@@ -7,6 +7,7 @@ The aim: each project ends up with one design language of its own, written as a 
 Sources:
 - `design/GUIDE.md`: which library doc serves which decision, and how design skills combine.
 - `design/library/`: design docs (principles, UX laws, platform rules, design-system architecture, colour, typography, styles, techniques, trends).
+- `skills/signature-ui/SKILL.md`: Northstar's own interface patterns (press feedback, column chart, toggles and ranked list, flowing strip, image archive, lit background, progressive blur). Nothing to install; the project's language decides colour and type.
 - `catalog/design.md`: external design and motion skills (direction, references, animation), with fit notes. They are installed through `references/11-skills.md`, never copied into this skill.
 
 ## 1. Install procedure (L3)

@@ -3,7 +3,7 @@ name: northstar
 description: Project operating system for coding agents. Installs and runs a standard rule set, plan/log tracking, proportional security, git showcase hygiene and a project-specific design language in any repository, new or half-built. Use when the owner asks, in any language, to install or set up northstar, or hands over this folder or its repo; at the start of every session in a project that contains .agents/skills/northstar/state.json; and when the owner asks to update, audit or clean the project setup.
 ---
 
-<!-- northstar v5.0.1 -->
+<!-- northstar v5.1.0 -->
 # northstar
 
 One skill, three modes. Decide the mode first, then follow only that workflow.
@@ -48,7 +48,7 @@ design/                  GUIDE.md (selection) and library/ (design docs)
 catalog/                 vetted external skills: bundles per project type, sources, fit notes (links only)
 models/                  ROUTING.md (which model for which job), profiles and session rules
 templates/               files the install writes into a project
-skills/                  first-party skills, e.g. appshot (presentation images); the plugin exposes them as /northstar:<name>
+skills/                  first-party skills: appshot (presentation images), signature-ui (interface patterns); the plugin exposes them as /northstar:<name>
 workflows/               install.md, operate.md, update.md
 commands/                owner commands for the Claude Code plugin
 hooks/                   plugin session-start check

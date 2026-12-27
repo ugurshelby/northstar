@@ -108,6 +108,7 @@ Then open your project and run `/northstar:install`. The plugin adds owner comma
 | `/northstar:update` | Update this project's copy to the latest release |
 | `/northstar:share` | Offer something this project learned to Northstar |
 | `/northstar:appshot` | Create store, README, social and ad images from real product screenshots |
+| `/northstar:signature-ui` | Add tactile buttons, a lit column chart, sliding toggles, image archives, a soft lit background and progressive blur in the project's own style |
 
 On older Claude Code versions: `/plugin marketplace add ugurshelby/northstar`, then `/plugin install northstar@northstar`.
 
@@ -163,7 +164,7 @@ security/       rule reference with IDs, and a checklist
 stacks/         notes for Next.js + Supabase + Vercel, Vite SPA, Electron, Python
 design/         selection guide and design library
 templates/      files the install writes into a project
-skills/         first-party skills: appshot (store, README, social and ad images)
+skills/         first-party skills: appshot (store, README, social and ad images), signature-ui (interface patterns)
 scripts/        cli.mjs: init, sync, propose, repair, verify
 showcase/       real outputs with their test conditions
 docs/           the project page

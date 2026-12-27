@@ -75,4 +75,5 @@ Text placed straight on a photo is as readable as the photo allows. This techniq
 
 ## Implementation notes
 - In Figma: background blur in progressive mode (built in); gradient fill as a linear gradient with the stops set in the colour panel.
+- Tested web code, contrast values and pitfalls: `skills/signature-ui/references/progressive-blur.md`.
 - On the web: `backdrop-filter: blur()` combined with `mask-image: linear-gradient()`, or stacked blur layers with increasing strength. Check text contrast (WCAG AA) on the lightest image in the set, and keep the blur layer off the main thread's critical path on long lists.
