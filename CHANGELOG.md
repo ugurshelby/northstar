@@ -14,6 +14,7 @@ Version 6: much smaller, and nothing installs itself any more.
 - **Fixed: git hooks and identity are left alone.** A hook the project already had was replaced, and the git name and address were rewritten on every update. Now both stay, and Northstar says so.
 - **Fixed:** an update refuses to write through a link, installs exactly the version the owner agreed to (`--accept=<version>`), and keeps files found in a copy without `state.json`.
 - **Fixed:** a broken `state.json` is reported instead of passing silently.
+- **Fixed:** `repair` recognises its own stale skill links when the project is reached through another spelling of the same path.
 - Projects: replace paths to `references/`, `workflows/`, `security/`, `catalog/`, `design/` and `stacks/` in `AGENTS.md`, `CLAUDE.md`, `.claude/agents/` and the project design skill with the matching page in `rules/`.
 - Projects: make `AGENTS.md` lighter as described in `rules/setup.md`, "Making a project lighter". Every project rule and decision stays; show the owner what is removed.
 - Projects: remove the subagents `scout`, `architect` and `pm` from `.claude/agents/` when they are unchanged and nobody uses them. `critic` stays.

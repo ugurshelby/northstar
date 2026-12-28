@@ -116,7 +116,7 @@ const isLink = (p) => {
 
 const realOrEmpty = (p) => {
   try {
-    return fs.realpathSync(p);
+    return fs.realpathSync.native(p);
   } catch {
     return "";
   }
@@ -153,7 +153,10 @@ function linkSkills(project) {
   // Drop links into .agents/skills whose skill is gone. A broken link to anywhere else is not ours.
   for (const name of fs.readdirSync(dst)) {
     const link = path.join(dst, name);
-    if (isLink(link) && !exists(link) && path.resolve(dst, fs.readlinkSync(link)).startsWith(src + path.sep)) {
+    if (!isLink(link) || exists(link)) continue;
+    // Compare real folders: the same place can be written in two ways (/var and /private/var, short names on Windows).
+    const parent = realOrEmpty(path.dirname(path.resolve(dst, fs.readlinkSync(link))));
+    if (parent && parent === realOrEmpty(src)) {
       fs.unlinkSync(link);
       step(`removed stale link .claude/skills/${name}`);
     }
