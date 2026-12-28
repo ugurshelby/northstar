@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.0.0 - 2026-12-28
 
 Version 6: much smaller, and nothing installs itself any more.
 
