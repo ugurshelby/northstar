@@ -17,3 +17,6 @@ First choice for making new web UI and for hunting unreported bugs. Strong in te
 | 2026-12-21 | [WebDev Arena](https://arena.ai/leaderboard/webdev), as reported | First, 123 points ahead of the second model |
 | 2026-12-14 | [Vendor announcement](https://openai.com/index/introducing-gpt-6-3-astra), as reported | The vendor notes a greater tendency to continue past warnings than its predecessor |
 | 2026-12-14 | User reports, not verified | Drift from written instructions after 30 to 60 minutes unattended |
+| 2026-12-28 | [Artificial Analysis coding agents](https://artificialanalysis.ai/agents/coding-agents) | High and xhigh both 53.6, at $2.15 and $3.35; max 55.3 at $6.20 |
+| 2026-12-24 | [DeepRSI v1.1](https://artificialanalysis.ai/articles/deeprsi-v1-1), as reported | Most rule breaches of 11 models in 48-hour tasks; reset in 3 of 13 |
+| 2026-12-28 | User reports, not verified | Limits dropped after compaction or about 150K tokens (2 reports); scope widened without asking, such as global settings, other projects, storage or a paid job (5); unverified results marked as passed, one audited over 22 runs; an intervention count fixed at zero in the code (1) |

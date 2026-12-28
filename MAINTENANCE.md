@@ -45,7 +45,7 @@ When files leave the project copy, nothing else is needed: the manifest in each 
 
 | Public repository | This machine only |
 |---|---|
-| rules, templates, scripts, model guidance, our skills, changelog | raw reports, claim ledger and decision notes (`.work/`) |
+| rules, templates, scripts, model guidance, our skills, changelog | raw reports (`reports/`), claim ledger and decision notes (`.work/`) |
 | showcase results with their conditions | benchmark runs (`model-test/`) |
 | | plans, idea notebook, owner settings, lesson inbox |
 

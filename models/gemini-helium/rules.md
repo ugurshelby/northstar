@@ -7,3 +7,4 @@
 - **Commands:** check an unfamiliar flag in the tool's help or source before relying on it, above all in security code.
 - **Repository questions:** quote the file and line for every claim about how the code works.
 - **Browser actions:** confirm the target by its label and visible place, and check the page after the action.
+- **Slow commands:** wait for the real output, or stop and hand the step back. Never write a log or a system message yourself.
