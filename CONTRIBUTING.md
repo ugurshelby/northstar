@@ -9,7 +9,7 @@ Thanks for helping. Northstar is a set of rules, workflows and one small script,
 
 ## What makes a good change
 
-- **Generic.** It helps every project, not one stack or one person. Stack-specific notes go to `stacks/`.
+- **Generic.** It helps every project, not one stack or one person. Notes that only fit one framework belong in the project that uses it.
 - **Plain.** Short sentences, concrete rules, one rule per line. Write for an agent that follows text literally and an owner who is not an engineer.
 - **Consistent.** If a change makes another file wrong, fix that file in the same pull request.
 - **Recorded.** Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased", and a "Projects:" note when installed projects need to do something on update.
@@ -23,7 +23,7 @@ Use the "Skill suggestion" issue form. A skill is listed only after a review:
 - no telemetry, no remote code execution at runtime, no writes outside the project, no instructions that override the owner;
 - it does something the existing entries do not.
 
-The review steps and the reject list are in [references/11-skills.md](references/11-skills.md) §7. Northstar never vendors third-party skills; the catalog links to them.
+The review steps are in [rules/skills.md](rules/skills.md), Adding one. Northstar never copies third-party skills; the list links to them.
 
 ## Checks
 

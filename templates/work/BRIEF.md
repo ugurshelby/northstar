@@ -1,6 +1,6 @@
 # BRIEF
 
-What the owner wants. Every plan, priority and "done" is checked against this file. It changes only with the owner's knowledge (`.agents/skills/northstar/references/12-owner-layer.md` §2).
+What the owner wants. Every plan, priority and "done" is checked against this file. It changes only with the owner's knowledge.
 
 ## Goal
 <one or two sentences: what this is and why it exists>

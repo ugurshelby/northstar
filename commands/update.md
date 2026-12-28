@@ -2,6 +2,6 @@
 description: Update this project's Northstar copy to the latest release
 ---
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" sync --major "<project root>"`. It fetches the latest release, updates the project copy and moves an old `.agents/skills/project-os/` install. The owner's request is the approval for a new major version.
-
-Then follow `.agents/skills/northstar/workflows/update.md` §2 and tell the owner in two plain lines what changed for them.
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" sync --force "<project root>"` to see whether there is a newer release.
+2. Tell the owner in plain words what it changes for this project and ask, unless they already said yes to this version.
+3. After the yes, run the same command with `--accept=<that version>` in place of `--force` and continue with `.agents/skills/northstar/rules/setup.md`, Update, from step 3.

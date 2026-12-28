@@ -62,8 +62,8 @@ const test = (name, fn) => {
 try {
   // The working tree becomes a private upstream with one release.
   for (const entry of fs.readdirSync(ROOT)) {
-    if ([".git", ".work", "model-test", "node_modules", "owner.local.json", "showcase", "catalog", "security", ".gitignore"].includes(entry)) continue;
-    fs.cpSync(path.join(ROOT, entry), path.join(upstream, entry), { recursive: true, filter: (p) => !/design[\\/](vendor|library)/.test(p) });
+    if ([".git", ".work", "model-test", "node_modules", "owner.local.json", "showcase", "docs", "skills", ".gitignore", "AGENTS.md", "CLAUDE.md", "GEMINI.md"].includes(entry)) continue;
+    fs.cpSync(path.join(ROOT, entry), path.join(upstream, entry), { recursive: true });
   }
   git(upstream, "init", "-q");
   write("# Changelog\n", upstream, "CHANGELOG.md");
@@ -95,33 +95,92 @@ function releases() {
     assert.equal(r.status + r.stdout, "0");
   });
 
-  // Specialize the project the way an agent does.
-  fs.rmSync(path.join(copyOf(app), "stacks", "electron.md"));
-  write("my rules\n", app, "AGENTS.md");
-  write("edited in place\n", copyOf(app), "references", "05-writing-voice.md");
-  release("90.1.0", "- New rule.\n- Projects: add the new line.", () => {
-    write("new\n", upstream, "references", "99-new.md");
-    fs.rmSync(path.join(upstream, "references", "09-migrations.md"));
+  test("the project copy leaves out our skills and the maintainer's files", () => {
+    for (const f of ["skills", "scripts/retired.json", "scripts/test-sync.mjs", "MAINTENANCE.md"]) assert.ok(!fs.existsSync(path.join(copyOf(app), f)), f);
   });
+
+  write("my rules\n", app, "AGENTS.md");
+  write("edited in place\n", copyOf(app), "rules", "publishing.md");
+  write("project note\n", copyOf(app), "rules", "our-note.md");
+  write("same name, our text\n", copyOf(app), "rules", "extra.md");
+  release("90.1.0", "- New rule.\n- Projects: add the new line.", () => {
+    write("new\n", upstream, "rules", "extra.md");
+    fs.rmSync(path.join(upstream, "rules", "skills.md"));
+  });
+  const kept = (...p) => path.join(app, ".work", "northstar-backup", ...p);
 
   test("the daily limit holds a new release back until the next check", () => {
     cli(copyOf(app), ["sync", app, "--quiet"]);
     assert.equal(stateOf(app).version, "90.0.0");
   });
 
-  test("a minor release installs itself and keeps project work", () => {
-    fs.rmSync(path.join(home, "check.json"));
-    const r = cli(copyOf(app), ["sync", app, "--quiet"]);
-    assert.match(r.stdout, /90\.0\.0 -> 90\.1\.0/);
+  test("no release installs itself, whatever the old policy says", () => {
+    for (const updates of ["ask", "auto", "notify"]) {
+      const s = stateOf(app);
+      s.policies.updates = updates;
+      write(JSON.stringify(s), copyOf(app), "state.json");
+      fs.rmSync(path.join(home, "check.json"), { force: true });
+      assert.match(cli(copyOf(app), ["sync", app, "--quiet"]).stdout, /90\.1\.0 is available/);
+      assert.match(cli(copyOf(app), ["sync", app, "--force"]).stdout, /90\.1\.0 is available/);
+      assert.equal(stateOf(app).version, "90.0.0");
+    }
+  });
+
+  test("an accepted release keeps project work", () => {
+    const r = cli(copyOf(app), ["sync", app, "--accept"]);
+    assert.match(r.stdout, /90\.0\.0 -> 90\.1\.0/, r.stderr);
+    assert.equal(stateOf(app).policies.updates, "ask");
     assert.equal(stateOf(app).version, "90.1.0");
     assert.deepEqual(stateOf(app).pending, { from: "90.0.0", to: "90.1.0" });
     assert.equal(read(app, "AGENTS.md"), "my rules\n");
-    assert.ok(fs.existsSync(path.join(copyOf(app), "references", "99-new.md")));
-    assert.ok(!fs.existsSync(path.join(copyOf(app), "references", "09-migrations.md")), "removed upstream");
-    assert.ok(!fs.existsSync(path.join(copyOf(app), "stacks", "electron.md")), "pruned material stays pruned");
-    assert.equal(read(app, ".work", "northstar-backup", "90.0.0", "references", "05-writing-voice.md"), "edited in place\n");
-    const kept = fs.readdirSync(path.join(app, ".work", "northstar-backup", "90.0.0"), { recursive: true }).filter((f) => String(f).endsWith(".md"));
-    assert.equal(kept.length, 1, "only the edited file is kept aside");
+    assert.equal(read(copyOf(app), "rules", "extra.md"), "new\n");
+    assert.ok(!fs.existsSync(path.join(copyOf(app), "rules", "skills.md")), "removed upstream");
+    assert.equal(read(kept("90.0.0"), "rules", "publishing.md"), "edited in place\n");
+    assert.equal(read(kept("90.0.0"), "rules", "extra.md"), "same name, our text\n");
+    const files = fs.readdirSync(kept("90.0.0"), { recursive: true }).filter((f) => String(f).endsWith(".md"));
+    assert.equal(files.length, 2, "only changed files are kept aside");
+  });
+
+  test("a yes for one version does not install another", () => {
+    const s = stateOf(app);
+    write(JSON.stringify({ ...s, version: "90.0.0" }), copyOf(app), "state.json");
+    const r = cli(copyOf(app), ["sync", app, "--accept=90.0.5"]);
+    assert.match(r.stdout, /Nothing was installed/, r.stderr);
+    assert.equal(stateOf(app).version, "90.0.0");
+    write(JSON.stringify(s), copyOf(app), "state.json");
+  });
+
+  test("a file the project added survives two updates", () => {
+    assert.equal(read(copyOf(app), "rules", "our-note.md"), "project note\n");
+    release("90.2.0", "- Fix.");
+    cli(copyOf(app), ["sync", app, "--accept=90.2.0"]);
+    assert.equal(stateOf(app).version, "90.2.0");
+    assert.equal(read(copyOf(app), "rules", "our-note.md"), "project note\n");
+  });
+
+  test("an interrupted update runs again and does not overwrite the first backup", () => {
+    const s = stateOf(app);
+    s.version = "90.0.0";
+    write(JSON.stringify(s), copyOf(app), "state.json");
+    write("edited later\n", copyOf(app), "rules", "publishing.md");
+    assert.equal(cli(upstream, ["init", app]).status, 0);
+    assert.equal(stateOf(app).version, "90.2.0");
+    assert.equal(read(kept("90.0.0"), "rules", "publishing.md"), "edited in place\n");
+    assert.equal(read(kept("90.0.0"), "rules", "publishing.md.2"), "edited later\n");
+  });
+
+  test("repair keeps links that are not ours", () => {
+    const skills = path.join(app, ".claude", "skills");
+    const gone = path.join(tmp, "gone");
+    const old = path.join(app, ".agents", "skills", "old");
+    fs.mkdirSync(gone);
+    fs.mkdirSync(old);
+    fs.symlinkSync(gone, path.join(skills, "theirs"), "junction");
+    fs.symlinkSync(old, path.join(skills, "old"), "junction");
+    fs.rmdirSync(gone);
+    fs.rmdirSync(old);
+    cli(copyOf(app), ["repair", app]);
+    assert.deepEqual(fs.readdirSync(skills).sort(), ["northstar", "theirs"]);
   });
 
   test("update-done clears the pending note", () => {
@@ -135,29 +194,32 @@ function releases() {
     fs.rmSync(path.join(home, "check.json"));
     const r = cli(copyOf(app), ["sync", app, "--quiet"]);
     assert.match(r.stdout, /91\.0\.0 is available/);
-    assert.equal(stateOf(app).version, "90.1.0");
+    assert.equal(stateOf(app).version, "90.2.0");
     assert.equal(cli(copyOf(app), ["sync", app, "--major"]).status, 0);
     assert.equal(stateOf(app).version, "91.0.0");
   });
 
-  test("policies: notify offers, off stays silent", () => {
+  test("policy off stays silent, a broken state file is reported", () => {
     release("91.0.1", "- Fix.");
     const set = (updates) => {
       const s = stateOf(app);
       s.policies.updates = updates;
       write(JSON.stringify(s), copyOf(app), "state.json");
-      fs.rmSync(path.join(home, "check.json"));
+      fs.rmSync(path.join(home, "check.json"), { force: true });
     };
     set("off");
     assert.equal(cli(copyOf(app), ["sync", app, "--quiet"]).stdout, "");
-    write("{}", home, "check.json");
-    set("notify");
-    assert.match(cli(copyOf(app), ["sync", app, "--quiet"]).stdout, /91\.0\.1 is available/);
-    assert.equal(stateOf(app).version, "91.0.0");
+    const good = read(copyOf(app), "state.json");
+    write("{ broken", copyOf(app), "state.json");
+    const r = cli(copyOf(app), ["sync", app, "--quiet"]);
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /not valid JSON/);
+    write(good, copyOf(app), "state.json");
+    set("ask");
   });
 
   test("a failing network never breaks a session", () => {
-    fs.rmSync(path.join(home, "check.json"));
+    fs.rmSync(path.join(home, "check.json"), { force: true });
     const r = cli(copyOf(app), ["sync", app, "--quiet"], { NORTHSTAR_REPO: path.join(tmp, "missing") });
     assert.equal(r.status, 0);
     assert.notEqual(cli(copyOf(app), ["fetch", "--force"], { NORTHSTAR_REPO: path.join(tmp, "missing") }).status, 0);
@@ -190,6 +252,60 @@ function ignoreRules() {
 }
 
 function upgrade() {
+  test("an update stops before writing through a link", () => {
+    const app = project("linkedapp");
+    assert.equal(cli(upstream, ["init", app]).status, 0);
+    const outside = path.join(tmp, "outside");
+    write("not northstar's\n", outside, "quality.md");
+    fs.rmSync(path.join(copyOf(app), "rules"), { recursive: true });
+    fs.symlinkSync(outside, path.join(copyOf(app), "rules"), "junction");
+    write(JSON.stringify({ ...stateOf(app), version: "89.0.0" }), copyOf(app), "state.json");
+    const before = read(copyOf(app), "SKILL.md");
+    write(before + "edited\n", copyOf(app), "SKILL.md");
+    const r = cli(upstream, ["init", app]);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /is a link/);
+    assert.equal(read(outside, "quality.md"), "not northstar's\n");
+    assert.equal(read(copyOf(app), "SKILL.md"), before + "edited\n");
+    assert.equal(stateOf(app).version, "89.0.0");
+  });
+
+  test("a folder without state.json keeps its files", () => {
+    const app = project("nostate");
+    write("somebody's text\n", copyOf(app), "rules", "quality.md");
+    assert.equal(cli(upstream, ["init", app]).status, 0);
+    assert.equal(read(app, ".work", "northstar-backup", "unknown", "rules", "quality.md"), "somebody's text\n");
+  });
+
+  test("existing hooks, a shared hook folder and the git identity stay", () => {
+    const app = project("hookapp");
+    write("#!/bin/sh\n# checks for northstar app\nexit 0\n", app, ".git", "hooks", "pre-commit");
+    git(app, "config", "user.email", "team@example.com");
+    cli(upstream, ["init", app]);
+    write(JSON.stringify({ ...stateOf(app), owner: { git_email: "owner@example.com", git_name: "Owner" } }), copyOf(app), "state.json");
+    cli(copyOf(app), ["repair", app]);
+    assert.match(read(app, ".git", "hooks", "pre-commit"), /checks for northstar app/);
+    assert.match(read(app, ".git", "hooks", "commit-msg"), /^# northstar commit-msg:/m);
+    assert.equal(git(app, "config", "--local", "user.email").trim(), "team@example.com");
+    const shared = project("sharedhooks");
+    git(shared, "config", "core.hooksPath", path.join(tmp, "hooks"));
+    cli(upstream, ["init", shared]);
+    assert.ok(!fs.existsSync(path.join(tmp, "hooks")));
+    assert.doesNotMatch(cli(copyOf(shared), ["sync", shared, "--quiet"]).stdout, /hooks/);
+  });
+
+  test("a damaged version cannot move the backup, a missing manifest is rebuilt", () => {
+    const app = project("damaged");
+    cli(upstream, ["init", app]);
+    write("ours\n", copyOf(app), "rules", "quality.md");
+    write(JSON.stringify({ ...stateOf(app), version: "../../../out" }), copyOf(app), "state.json");
+    assert.equal(cli(upstream, ["init", app]).status, 0);
+    assert.equal(read(app, ".work", "northstar-backup", "0.0.0", "rules", "quality.md"), "ours\n");
+    fs.rmSync(path.join(copyOf(app), ".manifest.json"));
+    assert.equal(cli(upstream, ["init", app]).status, 0);
+    assert.ok(fs.existsSync(path.join(copyOf(app), ".manifest.json")));
+  });
+
   test("init upgrades a copy from before manifests, old name included", () => {
     const old = project("oldapp");
     const legacy = path.join(old, ".agents", "skills", "project-os");
@@ -203,11 +319,37 @@ function upgrade() {
     assert.equal(s.version, "90.0.0");
     assert.equal(s.owner.language, "tr");
     assert.equal(s.upstream.write_back, "direct");
-    assert.equal(s.policies.updates, "auto");
+    assert.equal(s.policies.updates, "ask");
     assert.ok(!fs.existsSync(legacy));
-    assert.ok(!fs.existsSync(path.join(copyOf(old), "scripts", "install.ps1")));
-    assert.ok(fs.existsSync(path.join(old, ".work", "northstar-backup", "3.0.0", "scripts", "install.ps1")));
+    // No release list knows this file, so it may be the project's own: it stays.
+    assert.equal(read(copyOf(old), "scripts", "install.ps1"), "old\n");
+    assert.equal(read(old, ".work", "northstar-backup", "3.0.0", "SKILL.md"), "---\nname: x\n---\n");
     assert.match(read(old, ".git", "info", "commit-banned"), /private-term/);
+  });
+
+  test("a 5.x copy moves over cleanly and keeps what the project added", () => {
+    const five = project("fiveapp");
+    const copy = copyOf(five);
+    const published = (f) => execFileSync("git", ["-C", ROOT, "show", `v5.1.0:${f}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    let voice;
+    try {
+      voice = published("references/05-writing-voice.md");
+    } catch {
+      return; // a shallow clone has no older releases
+    }
+    write(voice, copy, "references", "05-writing-voice.md");
+    write(published("references/03-security.md") + "our line\n", copy, "references", "03-security.md");
+    write("ours\n", copy, "references", "our-page.md");
+    write(JSON.stringify({ skill: "northstar", version: "5.1.0", project: {}, policies: { updates: "auto" } }), copy, "state.json");
+    // 5.x manifests listed the project's own files too.
+    write(JSON.stringify({ "references/05-writing-voice.md": "x", "references/our-page.md": "x" }), copy, ".manifest.json");
+    const r = cli(upstream, ["init", five]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!fs.existsSync(path.join(copy, "references", "05-writing-voice.md")));
+    assert.equal(read(copy, "references", "our-page.md"), "ours\n");
+    const kept = fs.readdirSync(path.join(five, ".work", "northstar-backup", "5.1.0"), { recursive: true }).filter((f) => String(f).endsWith(".md"));
+    assert.deepEqual(kept.map((f) => path.basename(f)), ["03-security.md"]);
+    assert.equal(stateOf(five).policies.updates, "ask");
   });
 
 }

@@ -8,14 +8,14 @@
 //   node scripts/cli.mjs untrack [project]       untrack kitchen files that are already committed
 //   node scripts/cli.mjs verify [project]        check an installed project
 //   node scripts/cli.mjs verify --skill          check this skill itself
-//   node scripts/cli.mjs sync [project]          fetch the latest release (at most daily) and update the project copy
-//                                                --force: check now; --major: accept a new major version
+//   node scripts/cli.mjs sync [project]          look for a new release (at most daily) and say so; installs nothing
+//                                                --force: check now; --accept=<version>: install the one the owner said yes to
 //   node scripts/cli.mjs update-done [project]   mark the changelog's "Projects:" items as applied
 //   node scripts/cli.mjs fetch [--force]         refresh the shared copy only and print where it is
 //   node scripts/cli.mjs propose <file> [project] send a reviewed lesson to the local inbox of the master
 //   node scripts/cli.mjs session-check [project] the plugin's session-start hook: a quiet sync
 //
-// The agent runs this first, then does the judgment work in workflows/install.md.
+// The agent runs this first, then does the judgment work in rules/setup.md.
 // Safe to re-run: existing files are never overwritten, marker blocks are replaced.
 
 import crypto from "node:crypto";
@@ -150,10 +150,10 @@ function linkSkills(project) {
   if (!exists(src)) return;
   const dst = path.join(project, ".claude", "skills");
   fs.mkdirSync(dst, { recursive: true });
-  // Drop links that point at skills that no longer exist (including the legacy name).
+  // Drop links into .agents/skills whose skill is gone. A broken link to anywhere else is not ours.
   for (const name of fs.readdirSync(dst)) {
     const link = path.join(dst, name);
-    if (isLink(link) && !exists(link)) {
+    if (isLink(link) && !exists(link) && path.resolve(dst, fs.readlinkSync(link)).startsWith(src + path.sep)) {
       fs.unlinkSync(link);
       step(`removed stale link .claude/skills/${name}`);
     }
@@ -191,24 +191,58 @@ function migrateLegacy(project) {
     state.skill = NAME;
     fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
   }
-  step(`rule files still name the old path: the agent updates them in workflows/update.md`);
+  step(`rule files still name the old path: the agent updates them (rules/setup.md, Update)`);
 }
 
 // What a project copy contains, whichever way the install runs (clone, npx or plugin).
-// Plugin folders, CI and community files stay in the master.
-const COPY_ENTRIES = [
-  "SKILL.md", "VERSION", "CHANGELOG.md", "LICENSE", "README.md", "package.json", "owner.example.json",
-  "catalog", "design", "models", "references", "scripts", "security", "skills", "stacks", "templates", "workflows",
-];
+// First-party skills are installed once per machine or project, not inside every copy.
+const COPY_ENTRIES = ["SKILL.md", "VERSION", "CHANGELOG.md", "LICENSE", "package.json", "owner.example.json", "rules", "models", "scripts", "templates"];
+const MASTER_ONLY = new Set(["scripts/test-sync.mjs", "scripts/retired.json"]);
 
-function copySkill(target) {
-  fs.mkdirSync(target, { recursive: true });
-  for (const entry of COPY_ENTRIES) {
-    if (!exists(path.join(SKILL_ROOT, entry))) continue;
-    fs.cpSync(path.join(SKILL_ROOT, entry), path.join(target, entry), {
-      recursive: true,
-      filter: (src) => !src.split(path.sep).join("/").includes("/design/vendor"),
-    });
+// The files of this release that belong in a project copy.
+const releaseFiles = () =>
+  COPY_ENTRIES.filter((e) => exists(path.join(SKILL_ROOT, e)))
+    .flatMap((e) => (fs.statSync(path.join(SKILL_ROOT, e)).isDirectory() ? relFiles(path.join(SKILL_ROOT, e)).map((f) => `${e}/${f}`) : [e]))
+    .filter((f) => !MASTER_ONLY.has(f));
+
+// Refuses to write through a link: the file behind it may belong to something else.
+function refuseLinks(root, files) {
+  for (const f of files) {
+    let at = root;
+    for (const part of ["", ...f.split("/")]) {
+      at = path.join(at, part);
+      if (isLink(at)) throw new Error(`${at} is a link; nothing was changed. Replace it with a real folder or file, then try again`);
+    }
+  }
+}
+
+// An interrupted write leaves the old file in place.
+function writeJson(file, value, indent = 2) {
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(value, null, indent) + "\n", "utf8");
+  fs.renameSync(temp, file);
+}
+
+const HOOKS = ["commit-msg", "pre-commit"];
+
+// Where this repository's hooks live. "outside": a hook manager or a folder shared with other projects.
+function hookPlace(project) {
+  const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+  const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
+  const dir = hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks");
+  return { dir, outside: !(path.resolve(dir) + path.sep).startsWith(path.resolve(gitDir) + path.sep) };
+}
+
+// "missing", "ours" or "theirs"
+function hookOwner(file) {
+  if (!exists(file)) return "missing";
+  return /^# (northstar|project-os) (commit-msg|pre-commit):/m.test(fs.readFileSync(file, "utf8")) ? "ours" : "theirs";
+}
+
+function copyRelease(target) {
+  for (const f of releaseFiles()) {
+    fs.mkdirSync(path.dirname(path.join(target, f)), { recursive: true });
+    fs.copyFileSync(path.join(SKILL_ROOT, f), path.join(target, f));
   }
 }
 
@@ -226,16 +260,24 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     if (exists(path.join(target, "state.json"))) {
       return updateCopy(project, isRepo);
     }
-    copySkill(target);
-    if (!exists(path.join(target, "skills", "appshot", "SKILL.md"))) {
-      throw new Error(`install incomplete: missing skills/appshot/SKILL.md in .agents/skills/${NAME}`);
-    }
+    refuseLinks(target, releaseFiles());
+    // Without state.json nobody knows whose files these are, so keep every one that would be replaced.
+    const backup = path.join(project, ".work", "northstar-backup", "unknown");
+    const differs = releaseFiles().filter((f) => exists(path.join(target, f)) && hashFile(path.join(target, f)) !== hashFile(path.join(SKILL_ROOT, f)));
+    refuseLinks(project, differs.map((f) => `.work/northstar-backup/unknown/${f}`));
+    for (const f of differs) keepAside(target, f, backup);
+    if (differs.length) step(`${differs.length} files that were already there kept in .work/northstar-backup/unknown/`);
+    copyRelease(target);
+    writeManifest(target);
     step(`copied the skill to .agents/skills/${NAME}`);
     const carrier = realOrEmpty(SKILL_ROOT);
     if (carrier.startsWith(project + path.sep) && carrier !== realOrEmpty(target)) {
       step(`the drop-in copy at ${carrier} can be deleted now (the project copy is in place)`);
     }
   }
+
+  // A copy placed by hand and installed from there gets its file list now.
+  if (inTarget && !repair && !exists(path.join(target, "state.json")) && !trustedManifest(target)) writeManifest(target);
 
   // 2. Kitchen layout: create what is missing, never overwrite.
   if (!repair) {
@@ -245,10 +287,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
       "CLAUDE.md": "CLAUDE.md",
       "GEMINI.md": "GEMINI.md",
       [`agents/rules/00-${NAME}.md`]: `.agents/rules/00-${NAME}.md`,
-      "claude/agents/scout.md": ".claude/agents/scout.md",
-      "claude/agents/architect.md": ".claude/agents/architect.md",
       "claude/agents/critic.md": ".claude/agents/critic.md",
-      "claude/agents/pm.md": ".claude/agents/pm.md",
       "claude/settings.json": ".claude/settings.json",
     };
     for (const [from, to] of Object.entries(map)) {
@@ -275,7 +314,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
       state.owner = { ...state.owner, ...owner.owner };
       state.upstream = { ...state.upstream, ...owner.upstream };
     }
-    fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+    writeJson(statePath, state);
     step("seeded state.json (the agent completes it during install)");
   }
   const state = exists(statePath) ? readJson(statePath) : null;
@@ -309,23 +348,26 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     step("kitchen patterns written to .git/info/exclude");
 
     // 5. Local hooks and the banned-terms list.
-    const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
-    const hookDir = hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks");
-    if (hooksPath) step(`core.hooksPath is '${hooksPath}': hooks installed there; move off committed hook managers (references/07-quality-gates.md §2.4)`);
-    fs.mkdirSync(hookDir, { recursive: true });
-    for (const hook of ["commit-msg", "pre-commit"]) {
-      const dest = path.join(hookDir, hook);
-      if (exists(dest)) {
-        const current = fs.readFileSync(dest, "utf8");
-        if (!current.includes(NAME) && !current.includes(LEGACY)) {
-          const backup = path.join(project, ".work", "scratch", "hooks-backup", hook);
-          fs.mkdirSync(path.dirname(backup), { recursive: true });
-          fs.copyFileSync(dest, backup);
-          step(`existing ${hook} hook backed up to .work/scratch/hooks-backup/`);
+    const place = hookPlace(project);
+    const written = [];
+    if (place.outside) step(`git hooks live in ${place.dir}, outside this repository's .git: nothing written there (rules/publishing.md)`);
+    else {
+      fs.mkdirSync(place.dir, { recursive: true });
+      for (const hook of HOOKS) {
+        const dest = path.join(place.dir, hook);
+        const template = path.join(TEMPLATES, "git", "hooks", hook);
+        if (hookOwner(dest) === "theirs") {
+          step(`this project has its own ${hook} hook: left as it is, Northstar's check is not active (rules/publishing.md)`);
+          continue;
         }
+        if (exists(dest) && hashFile(dest) !== hashFile(template)) {
+          refuseLinks(project, [`.work/northstar-backup/hooks/${hook}`]);
+          keepAside(place.dir, hook, path.join(project, ".work", "northstar-backup", "hooks"));
+        }
+        writeLf(dest, readLines(template));
+        if (!IS_WIN) fs.chmodSync(dest, 0o755);
+        written.push(hook);
       }
-      writeLf(dest, readLines(path.join(TEMPLATES, "git", "hooks", hook)));
-      if (!IS_WIN) fs.chmodSync(dest, 0o755);
     }
     let banned = readLines(path.join(TEMPLATES, "git", "commit-banned"));
     if (state?.policies?.ai_terms_in_commits) {
@@ -337,18 +379,19 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     const terms = owner?.banned_terms?.length ? owner.banned_terms : mark >= 0 ? current.slice(mark + 1) : [];
     if (terms.length) banned.push("# owner-specific", ...terms);
     writeLf(bannedFile, banned);
-    step("hooks installed: commit-msg, pre-commit");
+    if (written.length) step(`hooks installed: ${written.join(", ")}`);
 
-    // 6. Git identity: the owner's values at repo level when they differ.
+    // 6. Git identity: filled in once when git has none. An identity that exists is never changed.
     const who = state?.owner?.git_email ? state.owner : owner?.owner;
     if (who?.git_email) {
-      if (git(project, ["config", "user.email"]) !== who.git_email) {
-        git(project, ["config", "user.email", who.git_email]);
-        step("repo user.email set to the owner's address");
-      }
-      if (who.git_name && git(project, ["config", "user.name"]) !== who.git_name) {
-        git(project, ["config", "user.name", who.git_name]);
-        step(`repo user.name set to ${who.git_name}`);
+      for (const [key, value] of [["user.email", who.git_email], ["user.name", who.git_name]]) {
+        const now = git(project, ["config", key]);
+        if (!value || now === value) continue;
+        if (now || repair) step(`git ${key} differs from the owner's settings: not changed, ask the owner`);
+        else {
+          git(project, ["config", key, value]);
+          step(`repo ${key} set to the owner's`);
+        }
       }
     } else {
       step("no owner identity known: check 'git config user.email' before the first commit");
@@ -361,8 +404,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   // 8. Skill links for Claude Code.
   linkSkills(project);
   addSessionHook(project);
-  if (!repair) writeManifest(target);
-  console.log(repair ? "done." : "done. Next: workflows/install.md from step 2.");
+  console.log(repair ? "done." : "done. Next: rules/setup.md, Install, from step 3.");
 }
 
 const SESSION_HOOK = `node "$CLAUDE_PROJECT_DIR/.agents/skills/${NAME}/scripts/cli.mjs" sync --quiet`;
@@ -418,12 +460,12 @@ function verifySkill(check) {
   check(skill.includes(`${NAME} v${version}`), `SKILL.md marker matches VERSION ${version}`);
   check(readJson(path.join(SKILL_ROOT, "package.json")).version === version, `package.json version matches VERSION ${version}`);
 
-  const roots = ["references", "stacks", "security", "design", "catalog", "models", "templates", "workflows", "scripts", "skills", "showcase"];
+  const roots = ["rules", "models", "templates", "scripts", "skills", "showcase"];
   const masterEntries = new Set([
-    ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks",
-    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md", "showcase",
+    ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks", "skills", "showcase", "README.md",
+    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md",
   ]);
-  const skipDir = (p) => /[\\/](design[\\/]vendor|\.work|\.git|node_modules)$/.test(p);
+  const skipDir = (p) => /[\\/](\.work|\.git|node_modules)$/.test(p);
   const files = walk(SKILL_ROOT, (file) =>
     skipDir(file) || (path.dirname(file) === SKILL_ROOT && !masterEntries.has(path.basename(file))),
   );
@@ -450,7 +492,7 @@ function verifySkill(check) {
     for (const m of text.matchAll(/`(\.\.\/[^`\s]+\.md)`/g)) {
       check(exists(path.join(dir, m[1])), `${rel} -> path ${m[1]}`);
     }
-    check(!text.includes(LEGACY) || ["CHANGELOG.md", "workflows/install.md", "workflows/update.md", "references/10-self-update.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
+    check(!text.includes(LEGACY) || ["CHANGELOG.md", "rules/setup.md", "commands/install.md", "commands/update.md", "SKILL.md"].includes(rel), `${rel} does not use the old name`);
   }
   for (const file of files.filter((f) => f.endsWith(".json"))) {
     let ok = true;
@@ -475,24 +517,26 @@ function verifySkill(check) {
     check(/^---\r?\ndescription: \S/.test(text), `commands/${name} has a description`);
   }
   const skillsDir = path.join(SKILL_ROOT, "skills");
-  check(exists(path.join(skillsDir, "appshot", "SKILL.md")), "first-party skill present: skills/appshot/SKILL.md");
+  const inventory = fs.readFileSync(path.join(SKILL_ROOT, "rules", "skills.md"), "utf8");
   if (exists(skillsDir)) {
     for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const subSkill = path.join(skillsDir, entry.name, "SKILL.md");
       check(exists(subSkill), `skills/${entry.name}/SKILL.md present`);
+      check(inventory.includes(`\`${entry.name}\``), `rules/skills.md lists the first-party skill ${entry.name}`);
       if (exists(subSkill)) {
         const text = fs.readFileSync(subSkill, "utf8").replace(/\r/g, "");
         check(new RegExp(`^---\\s*\\nname:\\s*${entry.name}\\s*\\ndescription:\\s*\\S`).test(text), `skills/${entry.name}/SKILL.md frontmatter (name, description)`);
       }
     }
   }
+  verifyLimits(check);
   // In the master's own repository, checked source files must be tracked or addable
   // (the kitchen exclude block matches AGENTS.md at any depth, templates included).
   if (git(SKILL_ROOT, ["rev-parse", "--show-toplevel"])) {
     const sourceFiles = files
       .map((f) => path.relative(SKILL_ROOT, f).split(path.sep).join("/"))
-      .filter((f) => [...roots, "commands", "hooks", ".claude-plugin"].some((r) => f.startsWith(r + "/")) && !f.startsWith("design/vendor/"));
+      .filter((f) => [...roots, "commands", "hooks", ".claude-plugin"].some((r) => f.startsWith(r + "/")));
     let ignored = "";
     try {
       ignored = execFileSync("git", ["-C", SKILL_ROOT, "check-ignore", "--stdin"], {
@@ -508,18 +552,42 @@ function verifySkill(check) {
   }
 }
 
+// The rules stay small on purpose: growth has to replace something, not pile up.
+function verifyLimits(check) {
+  const words = (file) => fs.readFileSync(file, "utf8").split(/\s+/).filter(Boolean).length;
+  const rules = walk(path.join(SKILL_ROOT, "rules"));
+  const total = rules.reduce((n, f) => n + words(f), 0);
+  check(rules.length <= 6, `at most 6 rule files (${rules.length})`);
+  check(total <= 6500, `rules/ within 6500 words (${total})`);
+  const start = words(path.join(SKILL_ROOT, "SKILL.md")) + words(path.join(TEMPLATES, "AGENTS.md"));
+  check(start <= 1300, `SKILL.md and the AGENTS.md template within 1300 words (${start})`);
+  const models = path.join(SKILL_ROOT, "models");
+  const index = fs.readFileSync(path.join(models, "README.md"), "utf8");
+  for (const entry of fs.readdirSync(models, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(models, entry.name, "rules.md");
+    check(exists(file) && exists(path.join(models, entry.name, "profile.md")), `models/${entry.name} has rules.md and profile.md`);
+    check(index.includes(`${entry.name}/rules.md`), `models/README.md lists ${entry.name}`);
+    if (!exists(file)) continue;
+    const count = (fs.readFileSync(file, "utf8").match(/^- /gm) || []).length;
+    check(count <= 10, `models/${entry.name}/rules.md has at most 10 rules (${count})`);
+  }
+  const dated = fs.readFileSync(path.join(models, "ROUTING.md"), "utf8").match(/^Updated (\d{1,2} \w+ \d{4})/m);
+  check(Boolean(dated), "models/ROUTING.md says when it was updated");
+  const age = dated ? (Date.now() - Date.parse(`${dated[1]} UTC`)) / 86400000 : 0;
+  if (age > 14) console.log(`note: models/ROUTING.md is ${Math.floor(age)} days old; the weekly round is due (MAINTENANCE.md)`);
+}
+
 function verifyProject(project, isRepo, check) {
   const copy = path.join(project, ".agents", "skills", NAME);
   const statePath = path.join(copy, "state.json");
   check(exists(statePath), `state.json present in .agents/skills/${NAME}`);
-  for (const file of ["SKILL.md", "scripts/appshot.mjs", "templates/spec.example.json"]) {
-    const rel = `skills/appshot/${file}`;
-    const installed = path.join(copy, rel);
-    check(exists(installed) && fs.statSync(installed).isFile(), `${rel} present in .agents/skills/${NAME}`);
-  }
+  const manifest = trustedManifest(copy);
+  check(Boolean(manifest), `${NAME} manifest present (run "init" of the release again)`);
+  for (const rel of Object.keys(manifest || {})) check(exists(path.join(copy, rel)), `${rel} present in .agents/skills/${NAME}`);
   check(!exists(path.join(project, ".agents", "skills", LEGACY)), `no leftover .agents/skills/${LEGACY} (run "repair")`);
   const state = exists(statePath) ? readJson(statePath) : null;
-  check(!state?.pending, `update ${state?.pending?.from} -> ${state?.pending?.to} applied to the project's own files (workflows/update.md)`);
+  check(!state?.pending, `update ${state?.pending?.from} -> ${state?.pending?.to} applied to the project's own files (rules/setup.md, Update)`);
   check(hasSessionHook(project), "session-start sync in .claude/settings.json");
   check(exists(path.join(project, "AGENTS.md")), "AGENTS.md present");
   const claude = path.join(project, "CLAUDE.md");
@@ -533,6 +601,7 @@ function verifyProject(project, isRepo, check) {
     const text = fs.readFileSync(p, "utf8");
     const n = (text.match(/<(one or two lines|framework|cmd|5-15 lines|deduplicated|owner language|T0-T3|project|idea \|)[^>]*>/g) || []).length;
     check(n === 0, `${f} has no unfilled template placeholders (${n} found)`);
+    check(!new RegExp(`skills/${NAME}/(references|workflows|catalog|security|stacks|design)/`).test(text), `${f} has no paths from before version 6`);
     check(!text.includes(`skills/${LEGACY}`), `${f} points to .agents/skills/${NAME}, not the old path`);
   }
   const skills = path.join(project, ".agents", "skills");
@@ -550,11 +619,11 @@ function verifyProject(project, isRepo, check) {
   }
   const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
   check(readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`)), `.git/info/exclude has the ${NAME} block`);
-  const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
-  const hookDir = hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks");
-  for (const hook of ["commit-msg", "pre-commit"]) {
-    const p = path.join(hookDir, hook);
-    check(exists(p) && fs.readFileSync(p, "utf8").includes(NAME), `${hook} hook installed`);
+  const place = hookPlace(project);
+  for (const hook of HOOKS) {
+    const who = hookOwner(path.join(place.dir, hook));
+    if (who !== "ours" && (place.outside || who === "theirs")) console.log(`note: Northstar's ${hook} check is not active; the project manages its own hooks`);
+    else check(who === "ours", `${hook} hook installed`);
   }
   const tracked = trackedKitchen(project, state);
   check(tracked.length === 0, `no kitchen files tracked by git (${tracked.length} found)`);
@@ -587,26 +656,46 @@ function verify(projectArg, skillOnly) {
 
 // --- update --------------------------------------------------------------------------
 
+const isVersion = (v) => /^\d+\.\d+\.\d+$/.test(String(v));
 const newer = (a, b) => {
   const pa = String(a).split(".").map(Number);
   const pb = String(b).split(".").map(Number);
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
   return false;
 };
-const major = (v) => Number(String(v).split(".")[0]) || 0;
 const relFiles = (dir) => walk(dir).map((f) => path.relative(dir, f).split(path.sep).join("/"));
 const OWN_FILES = new Set(["state.json", ".manifest.json"]);
-// Install removes these when the project has no use for them; an update must not bring them back.
-const prunable = (rel) => /^(stacks|design)\//.test(rel) || /^references\/0[89]-/.test(rel);
-
 // Line endings do not count as a local edit.
 const hashFile = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file, "latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex");
 
+// Lists only what the release brought. A file added by the project is never listed, so no update removes it.
 function writeManifest(target) {
-  const manifest = {};
-  for (const rel of relFiles(target)) if (!OWN_FILES.has(rel)) manifest[rel] = hashFile(path.join(target, rel));
-  fs.writeFileSync(path.join(target, ".manifest.json"), JSON.stringify(manifest, null, 1) + "\n", "utf8");
+  const files = Object.fromEntries(releaseFiles().map((f) => [f, hashFile(path.join(target, f))]));
+  writeJson(path.join(target, ".manifest.json"), { version: versionOf(SKILL_ROOT), files }, 1);
+}
+
+// Manifests from before 6.0 also listed the project's own files, so they are not trusted.
+function trustedManifest(target) {
+  try {
+    const { version, files } = readJson(path.join(target, ".manifest.json"));
+    const valid = isVersion(version) && files && typeof files === "object" && Object.values(files).every((h) => /^[0-9a-f]{64}$/.test(h));
+    return valid ? files : null;
+  } catch {
+    return null;
+  }
+}
+
+// Keeps a copy in .work/northstar-backup/<version>/ and never overwrites an earlier one.
+function keepAside(target, rel, backup) {
+  const from = path.join(target, rel);
+  let to = path.join(backup, rel);
+  for (let n = 2; exists(to); n++) {
+    if (hashFile(to) === hashFile(from)) return;
+    to = path.join(backup, `${rel}.${n}`);
+  }
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(from, to);
 }
 
 function fillDefaults(value, defaults) {
@@ -632,48 +721,62 @@ function updateCopy(project, isRepo) {
   const statePath = path.join(target, "state.json");
   if (!exists(statePath)) throw new Error(`${NAME} is not installed in ${project}`);
   const state = readJson(statePath);
-  const from = state.version || "0.0.0";
+  const from = isVersion(state.version) ? state.version : "0.0.0"; // also names the backup folder
   const to = versionOf(SKILL_ROOT);
-  if (!newer(to, from)) {
+  const manifest = trustedManifest(target);
+  if (!newer(to, from) && !(to === from && !manifest)) {
     console.log(`${NAME} ${from} is already current in ${project}`);
     return;
   }
 
-  const incoming = COPY_ENTRIES.filter((e) => exists(path.join(SKILL_ROOT, e))).flatMap((e) => {
-    const full = path.join(SKILL_ROOT, e);
-    if (!fs.statSync(full).isDirectory()) return [e];
-    return relFiles(full).map((f) => `${e}/${f}`).filter((f) => !f.startsWith("design/vendor/"));
-  });
-  const manifestPath = path.join(target, ".manifest.json");
-  const manifest = exists(manifestPath) ? readJson(manifestPath) : null;
-  const present = relFiles(target).filter((f) => !OWN_FILES.has(f));
-
-  // Anything edited in place is kept aside. Copies from before manifests are kept whole.
+  // A file is ours when its content is known: from the manifest, or from the list of published releases.
+  const list = path.join(SKILL_ROOT, "scripts", "retired.json");
+  if (!manifest && !exists(list)) throw new Error("this copy cannot update an older install; run init from a full release (rules/setup.md)");
+  const retired = manifest ? {} : readJson(list);
+  const incoming = new Set(releaseFiles());
   const backup = path.join(project, ".work", "northstar-backup", from);
-  const edited = present.filter((f) => !manifest || (manifest[f] && manifest[f] !== hashFile(path.join(target, f))));
-  for (const f of edited) {
-    fs.mkdirSync(path.dirname(path.join(backup, f)), { recursive: true });
-    fs.copyFileSync(path.join(target, f), path.join(backup, f));
+  const keep = [];
+  const remove = [];
+  for (const rel of relFiles(target)) {
+    if (OWN_FILES.has(rel)) continue;
+    const hash = hashFile(path.join(target, rel));
+    const ours = manifest ? manifest[rel] === hash : Boolean(retired[rel]?.includes(hash.slice(0, 16)));
+    const shipped = manifest ? rel in manifest : rel in retired;
+    const same = incoming.has(rel) && hash === hashFile(path.join(SKILL_ROOT, rel));
+    if (!ours && !same && (shipped || incoming.has(rel))) {
+      keep.push(rel);
+    }
+    // Edited files of a retired page are safe in the backup; files the project added stay where they are.
+    if (shipped && !incoming.has(rel)) remove.push(rel);
   }
-
-  const wanted = new Set(incoming.filter((f) => !prunable(f) || exists(path.join(target, f))));
-  for (const f of wanted) {
-    fs.mkdirSync(path.dirname(path.join(target, f)), { recursive: true });
-    fs.copyFileSync(path.join(SKILL_ROOT, f), path.join(target, f));
-  }
-  for (const f of present) {
-    if (!wanted.has(f) && (!manifest || manifest[f])) fs.rmSync(path.join(target, f));
-  }
+  // Everything that can refuse does so before the first change; every backup exists before the first deletion.
+  refuseLinks(target, [...incoming, ...OWN_FILES]);
+  refuseLinks(project, keep.map((f) => `.work/northstar-backup/${from}/${f}`));
+  for (const rel of keep) keepAside(target, rel, backup);
+  for (const rel of remove) fs.rmSync(path.join(target, rel));
+  removeEmptyFolders(target);
+  copyRelease(target);
   writeManifest(target);
+  step(`updated the project copy ${from} -> ${to}`);
+  if (keep.length) step(`${keep.length} files with local changes kept in .work/northstar-backup/${from}/`);
+  install(project, isRepo, { repair: true });
 
+  // The version is written last, so an interrupted update runs again.
   fillDefaults(state, readJson(path.join(TEMPLATES, "state.json")));
+  if (state.policies.updates !== "off") state.policies.updates = "ask";
   if (hasProjectItems(from)) state.pending = { from: state.pending?.from || from, to };
   state.version = to;
   state.updated = new Date().toISOString().slice(0, 10);
-  fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
-  step(`updated the project copy ${from} -> ${to}`);
-  if (edited.length) step(`${edited.length} earlier files kept in .work/northstar-backup/${from}/`);
-  install(project, isRepo, { repair: true });
+  writeJson(statePath, state);
+}
+
+function removeEmptyFolders(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const full = path.join(dir, entry.name);
+    removeEmptyFolders(full);
+    if (!fs.readdirSync(full).length) fs.rmdirSync(full);
+  }
 }
 
 // Releases are version tags. Nothing between two tags ever reaches a project.
@@ -722,6 +825,10 @@ function fetchShared({ force = false } = {}) {
         env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
       });
       if (versionOf(incoming) !== tag) throw new Error(`release v${tag} carries VERSION ${versionOf(incoming) || "none"}`);
+      // The shared copy is a download, but someone may have worked in it: then it is set aside, not deleted.
+      if (exists(SHARED) && exists(path.join(SHARED, ".git")) && git(SHARED, ["status", "--porcelain"]) !== "") {
+        fs.cpSync(SHARED, path.join(HOME, `master-edited-${have || "unknown"}-${Date.now()}`), { recursive: true });
+      }
       if (exists(SHARED)) fs.renameSync(SHARED, previous);
       try {
         fs.renameSync(incoming, SHARED);
@@ -748,7 +855,8 @@ function fetchShared({ force = false } = {}) {
 }
 
 // Returns short notes for the agent; an empty list means nothing to say.
-function sync(projectArg, { force = false, acceptMajor = false } = {}) {
+// `accept` is the version the owner said yes to; `true` means the one already downloaded and announced.
+function sync(projectArg, { force = false, accept = false } = {}) {
   const { project, isRepo } = resolveProject(projectArg || process.env.CLAUDE_PROJECT_DIR);
   const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
   const legacyPath = path.join(project, ".agents", "skills", LEGACY, "state.json");
@@ -756,30 +864,31 @@ function sync(projectArg, { force = false, acceptMajor = false } = {}) {
   if (!installed) return [];
   const notes = [];
   let state = readJson(installed);
-  const policy = state.policies?.updates || "auto";
-  if (policy !== "off" || force) {
-    const latest = fetchShared({ force });
+  // Only the owner's yes installs a release. "auto" and "notify" from older versions mean the same as "ask".
+  if (state.policies?.updates !== "off" || force) {
+    const have = versionOf(SHARED);
+    const latest = accept && have && (accept === true || accept === have) ? have : fetchShared({ force });
     if (latest && newer(latest, state.version || "0.0.0")) {
-      const isMajor = major(latest) > major(state.version);
-      if ((isMajor && !acceptMajor) || (policy === "notify" && !force && !acceptMajor)) {
-        notes.push(`Northstar ${latest} is available; this project runs ${state.version}. Tell the owner once, in plain words, what it changes (${path.join(SHARED, "CHANGELOG.md")}) and offer the update: node "${path.join(SHARED, "scripts", "cli.mjs")}" sync --major. Do not block the task.`);
-      } else {
+      const cli = path.join(SHARED, "scripts", "cli.mjs");
+      if (accept === true || accept === latest) {
         // The new release updates the project with its own code, so migrations travel with it.
-        execFileSync(process.execPath, [path.join(SHARED, "scripts", "cli.mjs"), "init", project], { stdio: "ignore", timeout: 120000 });
-        notes.push(`Updated Northstar ${state.version} -> ${latest}. Mention it to the owner in one line.`);
+        execFileSync(process.execPath, [cli, "init", project], { stdio: "ignore", timeout: 120000 });
+        notes.push(`Updated Northstar ${state.version} -> ${latest}.`);
+      } else {
+        if (accept) notes.push(`Nothing was installed: the yes was for ${accept}, the current release is ${latest}.`);
+        notes.push(`Northstar ${latest} is available; this project runs ${state.version}. Tell the owner once, in plain words, what it changes (${path.join(SHARED, "CHANGELOG.md")}) and ask. Install it only after their yes: node "${cli}" sync --accept=${latest} "${project}". Do not block the task.`);
       }
     }
   }
   if (!exists(statePath)) return notes;
   state = readJson(statePath);
   if (state.pending) {
-    notes.push(`The rules moved from ${state.pending.from} to ${state.pending.to}. An L3 session applies the "Projects:" items of .agents/skills/${NAME}/CHANGELOG.md between those versions to this project's own files (workflows/update.md), then runs update-done.`);
+    notes.push(`The rules moved from ${state.pending.from} to ${state.pending.to}. Apply the "Projects:" items of .agents/skills/${NAME}/CHANGELOG.md between those versions to this project's own files (rules/setup.md, Update), then run update-done.`);
   }
   if (isRepo) {
     const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
-    const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
-    const hook = path.join(hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks"), "commit-msg");
-    const hookOk = exists(hook) && fs.readFileSync(hook, "utf8").includes(NAME);
+    const place = hookPlace(project);
+    const hookOk = place.outside || hookOwner(path.join(place.dir, "commit-msg")) !== "missing";
     const excludeOk = readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`));
     if (!hookOk || !excludeOk) {
       notes.push(`Local git hooks or ignore rules are missing in this clone. Run \`node .agents/skills/${NAME}/scripts/cli.mjs repair\` before the first git add.`);
@@ -790,12 +899,16 @@ function sync(projectArg, { force = false, acceptMajor = false } = {}) {
 
 function runSync(projectArg, flags) {
   const quiet = flags.has("--quiet");
+  const pinned = [...flags].find((f) => f.startsWith("--accept="))?.slice("--accept=".length);
+  if (pinned !== undefined && !isVersion(pinned)) throw new Error("--accept= needs a version such as 6.0.0");
+  const accept = pinned || flags.has("--accept") || flags.has("--major"); // --major: the flag's name before 6.0
   try {
-    const notes = sync(projectArg, { force: flags.has("--force") || flags.has("--major"), acceptMajor: flags.has("--major") });
+    const notes = sync(projectArg, { force: flags.has("--force") || accept, accept });
     if (notes.length) console.log(["Northstar:", ...notes.map((n) => `- ${n}`)].join("\n"));
     else if (!quiet) console.log(`${NAME}: nothing to update.`);
     return 0;
   } catch (err) {
+    if (err instanceof SyntaxError) console.log(`Northstar: state.json is not valid JSON, so nothing was checked (${err.message}). Repair the file.`);
     if (quiet) return 0; // a broken check must not block a session
     throw err;
   }
@@ -885,7 +998,7 @@ function main(argv) {
       const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
       const state = readJson(statePath);
       state.pending = null;
-      fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+      writeJson(statePath, state);
       console.log("update marked as applied.");
       return 0;
     }

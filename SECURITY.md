@@ -10,10 +10,10 @@ You will get an answer within a week. Confirmed issues are fixed in a new releas
 
 - `scripts/cli.mjs`: anything that writes outside the target project, follows links unsafely, runs commands it should not, or weakens a project's git hooks or ignore rules.
 - The git hook templates: ways to get kitchen files or secrets past `pre-commit`, or to break `commit-msg`.
-- The rules and the catalog: instructions that would lead an agent to leak secrets, skip the owner's approval, or install unreviewed code; a catalog entry whose checked commit contains something harmful.
+- The rules and the skill list: instructions that would lead an agent to leak secrets, skip the owner's approval, or install unreviewed code; a listed skill whose checked commit contains something harmful.
 
-Third-party skills listed in the catalog are maintained by their own authors. Report problems in those skills to them; tell us too, so the entry can be updated or marked `avoid`.
+Third-party skills on the list are maintained by their own authors. Report problems in those skills to them; tell us too, so the entry can be updated or removed.
 
 ## Supported versions
 
-Only the latest release gets fixes. Installed projects pick them up through the update workflow.
+Only the latest release gets fixes. Installed projects are told about them and update after their owner agrees.

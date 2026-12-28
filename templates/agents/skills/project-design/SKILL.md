@@ -41,4 +41,4 @@ Source of truth: <file paths, e.g. app/globals.css, tailwind config>. Components
 <skill: rule that does not apply here, and why>
 
 ## References
-`references/` holds excerpts adapted from the northstar design library for this project. Keep them in sync with the tokens above.
+Longer notes for this project go to `references/`. Keep them in sync with the tokens above.

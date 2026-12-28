@@ -7,7 +7,7 @@
 
 <img src="docs/northstar.png" width="1280" height="640" alt="Long exposure of a night sky: trails named after coding agents circle a fixed pole star named Your project. Headline: Everything moves. Your project keeps its bearings.">
 
-Coding with AI agents means keeping up: a new model every few weeks, a new skill every day, and a fresh session that has forgotten yesterday's decisions. Northstar does the keeping up. Install it once in a project. It learns the project, gives your agent clear rules and a memory, and then updates itself as the field moves.
+Coding with AI agents means keeping up: a new model every few weeks, a new skill every day, and a fresh session that has forgotten yesterday's decisions. Northstar does the keeping up. Install it once in a project. It learns the project, gives your agent clear rules and a memory, and tells you when a newer version is worth taking.
 
 Works with Claude Code, Codex, Cursor, Antigravity, Copilot and anything else that reads `AGENTS.md`. Free and open source.
 
@@ -21,7 +21,7 @@ Works with Claude Code, Codex, Cursor, Antigravity, Copilot and anything else th
 | "Done" means the agent says so | "Done" comes with a check, a screenshot or a preview |
 | You guess which model suits which job | A [dated table](models/ROUTING.md) says where to start, and links the evidence |
 | Good lessons stay in the project that learned them | A lesson from one project can reach all of them |
-| You follow the news and rewrite your rules | Checked updates arrive by themselves; big ones ask first |
+| You follow the news and rewrite your rules | You are told when an update exists, and nothing installs without your yes |
 | Agent files, tool credits and secrets slip into git | They stay on your machine, held back by local git hooks |
 
 You decide how much the agent does alone, from "check with me" to "run with it". Spending money, deleting data and going public always need you.
@@ -35,7 +35,7 @@ Northstar's first blind evaluation produced **49 outputs across seven models**. 
 | ![Light thermostat with a dark dial and orange temperature ticks](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-gpt-6.2-astra.png) | ![Dark thermostat with an illuminated orange dial](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-opus-5.5.png) |
 | Led blind judging for design and minimalism. | Led for physical feel and interaction, and for smoothness and mobile use. |
 
-[Thermostat test conditions](https://github.com/ugurshelby/northstar/blob/main/showcase/README.md) · [Evaluation method and findings](references/14-model-routing.md#3-what-the-v1-benchmark-showed)
+[Thermostat test conditions](https://github.com/ugurshelby/northstar/blob/main/showcase/README.md) · [Evaluation method and findings](models/EVIDENCE.md#northstars-own-blind-comparison)
 
 ## How it works
 
@@ -50,23 +50,22 @@ flowchart LR
 
 1. **Install once.** The agent inventories the project, absorbs any older rule files, writes `AGENTS.md` with the project's real commands and structure, sets up local git hooks and ignore rules, and asks you a handful of questions in your language: what you are building, how independent it should be, how technical the conversation may get.
 2. **Operate every session.** The agent reads the brief and the plan, works in small verified steps, keeps docs and logs current, and cleans up after itself.
-3. **Stay current.** New releases reach the project without a reinstall and never overwrite your project's own rules.
+3. **Stay current.** A new release is offered, not installed. After your yes, files you changed inside the Northstar copy are kept in a backup folder, and your own rule files are left to you and your agent.
 
 ## How it stays current
 
 ```mermaid
 flowchart LR
-  R[Weekly research<br/>models, tools, skills] --> C[Claims checked<br/>at the source]
+  R[Weekly research<br/>models, tools, skills] --> C[Claims weighed<br/>by evidence]
   P[Lessons from<br/>your projects] --> C
   C --> T[Tagged release]
-  T --> A[Every project<br/>updates at session start]
+  T --> A[Every project says so;<br/>you decide]
   A --> P
 ```
 
-- **Small releases install themselves.** At session start the project checks for a tagged release, about once a day. It downloads only from this repository.
-- **Big ones ask.** Anything that changes how you and the agent work together waits for your yes.
+- **Nothing installs itself.** At session start the project checks for a tagged release, about once a day, only in this repository. It says that one exists and waits for your yes.
 - **Your projects teach it.** When an agent finds something that would help elsewhere, it offers to share it. Names, paths, addresses and secrets are checked for before anything leaves the project, and it goes to a folder on your own machine.
-- **Your call.** Set `policies.updates` to `notify` or `off` in the project's `state.json`.
+- **Your call.** Set `policies.updates` to `off` to stop the check, or `ask` to keep it, in the project's `state.json`.
 
 Skills that hand work to other models can read the same table from `~/.northstar/master/models/ROUTING.md`.
 
@@ -80,7 +79,7 @@ Skills that hand work to other models can read the same table from `~/.northstar
 >
 > **Agent:** The waitlist works on the preview. Proof: the preview link, and I joined with a test address and received the confirmation. Needs you: the email service's free plan covers us for now; I recommend staying on it until we have real traffic. Next: the pricing section.
 
-See the [owner controls](references/12-owner-layer.md), [project phases](references/13-phases.md), [quality rules](references/07-quality-gates.md) and [skill catalog](catalog/README.md) for the full rules.
+See [memory between sessions](rules/continuity.md), [what done means](rules/quality.md), [security](rules/security.md) and [skills](rules/skills.md) for the full rules.
 
 ## Quick start
 
@@ -124,13 +123,9 @@ Or clone this repository and run:
 node scripts/cli.mjs init path/to/your-project
 ```
 
-The same command upgrades an older Northstar install. Then open the project in your coding agent and say **"install Northstar"**, in any language. Use a model qualified for the setup under the [operating model](references/01-operating-model.md). Assign later work by scope and task fit.
+The same command upgrades an older Northstar install. Then open the project in your coding agent and say **"install Northstar"**, in any language. The [setup page](rules/setup.md) describes what it does.
 
-After cloning an installed project on another machine (ignore rules and hooks are local by design):
-
-```bash
-node .agents/skills/northstar/scripts/cli.mjs repair
-```
+After cloning an installed project on another machine, run `init` there again: the rules, hooks and project memory are local by design and do not come with the clone. Copy `AGENTS.md` and `.work/` over yourself if you want them there.
 
 Check an installed project, or this repository itself:
 
@@ -146,7 +141,7 @@ your-project/
 ├─ AGENTS.md, CLAUDE.md, GEMINI.md      rules for every agent
 ├─ .agents/skills/northstar/            the project's own copy and its state.json
 ├─ .agents/skills/<project>-design/     the project's design language (UI projects)
-├─ .claude/agents/                      scout, architect, pm and critic subagents
+├─ .claude/agents/                      critic, a reviewer with fresh eyes
 └─ .work/                               brief, plan, decisions, open questions, quality, logs, security notes
 ```
 
@@ -156,15 +151,10 @@ None of it is committed. Your repository keeps only your product.
 
 ```
 SKILL.md        entry point: picks install, operate or update mode
-references/     the rules, one topic per file (01-15)
-workflows/      install, operate, update
-catalog/        vetted external skills: links, install and fit notes
-models/         which model for which job, profiles and session rules
-security/       rule reference with IDs, and a checklist
-stacks/         notes for Next.js + Supabase + Vercel, Vite SPA, Electron, Python
-design/         selection guide and design library
+rules/          the rules, six pages: continuity, setup, quality, security, publishing, skills
+models/         which model for which job, with evidence, profiles and session rules
 templates/      files the install writes into a project
-skills/         first-party skills: appshot (store, README, social and ad images), signature-ui (interface patterns)
+skills/         first-party skills: design-foundations, signature-ui, appshot
 scripts/        cli.mjs: init, sync, propose, repair, verify
 showcase/       real outputs with their test conditions
 docs/           the project page

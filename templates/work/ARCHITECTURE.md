@@ -1,6 +1,6 @@
 # Architecture
 
-One page. L3 edits only. Last verified: <YYYY-MM-DD>
+One page. Last verified: <YYYY-MM-DD>
 
 ## Components
 ## Data flow

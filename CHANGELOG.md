@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Version 6: much smaller, and nothing installs itself any more.
+
+- **Updates always ask.** `sync` only says that a release exists. `sync --accept=<version>` installs it after the owner's yes. `policies.updates` is now `ask` or `off`; `auto` and `notify` become `ask`.
+- **Six rule pages** in `rules/` replace 15 references, 3 workflows, the security documents, the stack notes and the skill catalog: about 4,250 words instead of about 26,500. Gone are ranks by model name, step-by-step help for weaker models, repeated rules and contradictions.
+- **New skill `design-foundations`** replaces the design library of 23 documents. Measurable checks name their standard; matters of taste are offered as choices.
+- **Our skills are no longer copied into every project.** `design-foundations`, `signature-ui` and `appshot` are installed once per machine or through the plugin.
+- **The list of outside skills** went from about 90 to 12 entries: tools, official product knowledge and one audit.
+- **Models:** the routing table is short, its evidence moved to `models/EVIDENCE.md`. Updated from the research reports of 14 to 28 December: Claude Sonnet 5.6 at high for everyday work, Opus 5.6 for hard work, Gemini 4 Neon for repository questions, Opus 5.6 as the fallback for new UI, `max` only after `xhigh` failed. New precautions against silent changes, self-made rules and unchecked measurements.
+- **Fixed: updates could delete or overwrite project files.** A file added inside the Northstar copy was removed by the second update, a file with the same name as a new one was overwritten without a backup, and a second backup replaced the first. An interrupted update now runs again, and links to other places are left alone.
+- **Fixed: git hooks and identity are left alone.** A hook the project already had was replaced, and the git name and address were rewritten on every update. Now both stay, and Northstar says so.
+- **Fixed:** an update refuses to write through a link, installs exactly the version the owner agreed to (`--accept=<version>`), and keeps files found in a copy without `state.json`.
+- **Fixed:** a broken `state.json` is reported instead of passing silently.
+- Projects: replace paths to `references/`, `workflows/`, `security/`, `catalog/`, `design/` and `stacks/` in `AGENTS.md`, `CLAUDE.md`, `.claude/agents/` and the project design skill with the matching page in `rules/`.
+- Projects: make `AGENTS.md` lighter as described in `rules/setup.md`, "Making a project lighter". Every project rule and decision stays; show the owner what is removed.
+- Projects: remove the subagents `scout`, `architect` and `pm` from `.claude/agents/` when they are unchanged and nobody uses them. `critic` stays.
+
 ## 5.1.0 - 2026-12-27
 
 - New first-party `signature-ui` skill in `skills/`: seven interface patterns with dependency-free CSS and JavaScript, adapted to each project's own design language. Tactile press, column chart, panel with sliding toggles and ranked list, flowing strip, image archive, lit background and progressive blur, plus a demo page in three themes. The design guide and the design reference point to it.

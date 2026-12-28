@@ -8,7 +8,7 @@
 - **Accent sparingly.** Mark at most one phrase per headline with `*...*`; it is where the eye lands first.
 - **Each slide stands alone.** Never split one sentence across two images; a visitor may see only one.
 - **Claims you can back.** Ratings, download counts, awards and press quotes only when real and current. "Free" only when the shown features are free.
-- In a Northstar project, captions follow the project's voice rules (`references/05-writing-voice.md` and the project's text-language skill) and are written in the market's language by someone fluent, not machine-translated and shipped unreviewed.
+- In a Northstar project, captions follow the project's voice rules (`rules/publishing.md` and the project's text-language skill) and are written in the market's language by someone fluent, not machine-translated and shipped unreviewed.
 
 ## 2. Sequence and layouts
 

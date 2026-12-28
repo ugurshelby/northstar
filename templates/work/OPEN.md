@@ -1,5 +1,5 @@
 # OPEN
 
-Blockers and questions from non-L3 agents. L3 answers in DECISIONS.md and removes the item.
+What waits for the owner or is blocked. The answer goes to DECISIONS.md and the item is removed.
 
-- [ ] <what> | blocked because <why> | options: <a / b> | lean: <x> | raised by: <level/tool>
+- [ ] <what> | waiting because <why> | options: <a / b> | recommended: <x>
