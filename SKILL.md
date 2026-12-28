@@ -3,7 +3,7 @@ name: northstar
 description: Project memory and working rules for coding agents. Keeps the owner's brief, plan, decisions and handoffs in files every tool can read, says what needs the owner's yes, and points to the model that fits the job. Use when a project contains .agents/skills/northstar/state.json, and when the owner asks, in any language, to install, update, check or clean up Northstar.
 ---
 
-<!-- northstar v6.0.0 -->
+<!-- northstar v6.0.1 -->
 # Northstar
 
 Project memory, a few firm rules, and a current table of which model fits which job. Capable models need little else, so everything here is either something that prevents real damage or something a model cannot guess.

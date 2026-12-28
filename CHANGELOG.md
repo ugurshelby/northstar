@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.0.1 - 2026-12-28
 
 - **Fixed: `untrack` reported success when git refused.** It now checks what is still in git, names it and fails. Names with accents or other special letters are found too.
 - **Fixed: a project's choice to hide `.env.example` was overruled.** An example file that the project ignores stays ignored. Copies from before this version may already carry the added line `!.env.example` in `.gitignore`.
