@@ -39,12 +39,16 @@ const EXCLUDE_END = `# <<< ${NAME}`;
 const KITCHEN_TRACKED =
   /^(\.gitignore|AGENTS\.md|CLAUDE\.md|GEMINI\.md|ASSISTANT_NOTES\.md|QUALITY_GATES_AND_AUDIT\.md|\.cursorrules|\.windsurfrules|\.copilotignore|skills-lock\.json)$|^(\.work|\.agents|\.agent|\.claude|\.cursor|\.superpowers|\.github\/instructions)\/|^\.github\/copilot-instructions\.md$/;
 
-// A public repo that others clone may keep .gitignore in git: state.json -> policies.gitignore "tracked".
-const keepsGitignore = (state) => state?.policies?.gitignore === "tracked";
-const trackedKitchen = (project, state) =>
-  (git(project, ["ls-files"]) || "")
-    .split("\n")
-    .filter((f) => KITCHEN_TRACKED.test(f) && !(f === ".gitignore" && keepsGitignore(state)));
+// A repo that others clone may keep these two in git: state.json -> policies, "tracked". The pre-commit hook reads the same keys.
+const TEAM_FILES = { ".gitignore": "gitignore", "AGENTS.md": "agents_md" };
+const staysInGit = (state, file) => state?.policies?.[TEAM_FILES[file]] === "tracked";
+const keepsGitignore = (state) => staysInGit(state, ".gitignore");
+function filesInGit(project) {
+  const out = git(project, ["ls-files", "-z"]);
+  if (out === null) throw new Error("git could not list the files of this repository");
+  return out.split("\0").filter(Boolean);
+}
+const trackedKitchen = (project, state) => filesInGit(project).filter((f) => KITCHEN_TRACKED.test(f) && !staysInGit(state, f));
 
 const step = (text) => console.log(`  - ${text}`);
 const exists = (p) => fs.existsSync(p);
@@ -54,6 +58,7 @@ function git(cwd, args, { quiet = true } = {}) {
   try {
     return execFileSync("git", ["-C", cwd, ...args], {
       encoding: "utf8",
+      maxBuffer: 1 << 28, // the file list of a large repository passes the default of 1 MB
       stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"],
     }).trim();
   } catch {
@@ -317,6 +322,13 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
       state.owner = { ...state.owner, ...owner.owner };
       state.upstream = { ...state.upstream, ...owner.upstream };
     }
+    // A rule file that was in git before Northstar came belongs to the team.
+    const inGit = isRepo ? filesInGit(project) : [];
+    for (const [file, key] of Object.entries(TEAM_FILES)) {
+      if (!inGit.includes(file)) continue;
+      state.policies[key] = "tracked";
+      step(`${file} is already in git and stays there (state.json, policies.${key}; "local" keeps it out)`);
+    }
     writeJson(statePath, state);
     step("seeded state.json (the agent completes it during install)");
   }
@@ -325,11 +337,16 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   if (isRepo) {
     // 4. Ignore rules: .gitignore lists itself unless the project keeps it in git; kitchen patterns go to .git/info/exclude.
     const gi = path.join(project, ".gitignore");
+    // A project that hides .env.example has a reason; it is never opened again.
+    const hidesExample =
+      git(project, ["check-ignore", "-q", "--no-index", ".env.example"]) !== null ||
+      readLines(gi).some((l) => /^[^#!].*\.env\.example\s*$/.test(l)); // in a subfolder
     if (!exists(gi)) {
-      fs.copyFileSync(path.join(TEMPLATES, "git", "gitignore"), gi);
+      writeLf(gi, readLines(path.join(TEMPLATES, "git", "gitignore")).filter((l) => !(hidesExample && l.trim() === "!.env.example")));
       step("wrote .gitignore from the template");
     } else {
-      let lines = readLines(gi);
+      const before = readLines(gi);
+      let lines = [...before];
       if (!keepsGitignore(state) && !lines.some((l) => [".gitignore", "/.gitignore"].includes(l.trim()))) {
         lines = [".gitignore", ...lines];
         step(".gitignore now lists itself");
@@ -337,11 +354,9 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
       const missing = [".env", ".env.*"].filter((must) => !lines.includes(must));
       for (const must of missing) step(`added ${must} to .gitignore`);
       lines.push(...missing);
-      if (missing.length || !keepsGitignore(state)) {
-        // A negation only works after the pattern it negates, so keep it last.
-        lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
-        writeLf(gi, lines);
-      }
+      // A negation only works after the pattern it negates, so keep it last.
+      if (missing.length && !hidesExample) lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
+      if (lines.join("\n") !== before.join("\n")) writeLf(gi, lines);
     }
     const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
     const exclude = path.join(gitDir, "info", "exclude");
@@ -376,6 +391,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     if (state?.policies?.ai_terms_in_commits) {
       banned = removeMarkerBlock(banned, "# >>> ai-tool-names", "# <<< ai-tool-names");
     }
+    if (staysInGit(state, "AGENTS.md")) banned = banned.map((l) => l.replace("|AGENTS|", "|"));
     const bannedFile = path.join(gitDir, "info", "commit-banned");
     const current = readLines(bannedFile);
     const mark = current.indexOf("# owner-specific");
@@ -443,10 +459,17 @@ function addSessionHook(project) {
 
 function reportTracked(project, untrack) {
   const statePath = path.join(project, ".agents", "skills", NAME, "state.json");
-  const files = trackedKitchen(project, exists(statePath) ? readJson(statePath) : null);
+  const state = exists(statePath) ? readJson(statePath) : null;
+  const files = trackedKitchen(project, state);
   if (!files.length) return;
   if (untrack) {
-    for (const f of files) git(project, ["rm", "--cached", "--quiet", "--", f]);
+    // Stop at the first refusal (git prints the reason), then look at what is really in git.
+    for (const f of files) if (git(project, ["--literal-pathspecs", "rm", "--cached", "--quiet", "--", f], { quiet: false }) === null) break;
+    const left = trackedKitchen(project, state);
+    if (left.length) {
+      const names = left.slice(0, 20).join(", ") + (left.length > 20 ? ", ..." : "");
+      throw new Error(`${left.length} of ${files.length} files are still in git: ${names}. Solve what git reports above, then run "untrack" again`);
+    }
     step(`untracked ${files.length} kitchen files (local copies kept); commit with a neutral message`);
   } else {
     step(`tracked kitchen files (${files.length}): run "untrack" after review`);

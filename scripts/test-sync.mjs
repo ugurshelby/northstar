@@ -9,7 +9,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 // Without an argument, runs its four independent parts side by side.
-const PARTS = ["releases", "upgrade", "propose", "ignore"];
+const PARTS = ["releases", "upgrade", "propose", "ignore", "team"];
 const part = process.argv[2];
 if (!part) {
   const codes = await Promise.all(PARTS.map((p) => new Promise((done) => {
@@ -73,6 +73,7 @@ try {
   if (part === "upgrade") upgrade();
   if (part === "propose") lessons();
   if (part === "ignore") ignoreRules();
+  if (part === "team") teamRules();
   console.log(`sync test, ${part}: all ${count} passed`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
@@ -248,6 +249,108 @@ function ignoreRules() {
     git(pub, "add", "-f", "AGENTS.md");
     assert.throws(() => git(pub, "commit", "-qm", "docs: add notes"));
     assert.match(cli(copyOf(pub), ["verify", pub]).stdout, /kitchen files tracked by git \(1 found\)/);
+  });
+}
+
+function teamRules() {
+  const ignored = (dir, file) => spawnSync("git", ["-C", dir, "check-ignore", "-q", "--no-index", file]).status === 0;
+
+  test("untrack says so when git refuses", () => {
+    const app = project("lockedapp");
+    cli(upstream, ["init", app]);
+    write("notes\n", app, ".work", "öneri.md");
+    git(app, "add", "-f", ".work/öneri.md");
+    const lock = path.join(app, ".git", "index.lock");
+    fs.writeFileSync(lock, "");
+    const r = cli(copyOf(app), ["untrack", app]);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /still in git/);
+    assert.doesNotMatch(r.stdout, /untracked/);
+    fs.rmSync(lock);
+    assert.equal(cli(copyOf(app), ["untrack", app]).status, 0);
+    assert.equal(git(app, "ls-files"), "");
+    assert.ok(fs.existsSync(path.join(app, ".work", "öneri.md")));
+  });
+
+  test("the project's choice for .env.example stays", () => {
+    const hidden = project("hiddenexample");
+    write("node_modules\n.env.example\n", hidden, ".gitignore");
+    cli(upstream, ["init", hidden]);
+    cli(copyOf(hidden), ["repair", hidden]);
+    assert.ok(ignored(hidden, ".env.example"));
+    assert.ok(ignored(hidden, ".env") && ignored(hidden, ".env.local"));
+    const elsewhere = project("hiddenelsewhere");
+    write(".env.example\n", elsewhere, ".git", "info", "exclude");
+    cli(upstream, ["init", elsewhere]);
+    assert.ok(ignored(elsewhere, ".env.example"));
+    const nested = project("nestedexample");
+    write("services/api/.env.example\n", nested, ".gitignore");
+    cli(upstream, ["init", nested]);
+    assert.ok(ignored(nested, "services/api/.env.example"));
+    const open = project("openexample");
+    write("node_modules\n", open, ".gitignore");
+    cli(upstream, ["init", open]);
+    assert.ok(!ignored(open, ".env.example"));
+    assert.ok(ignored(open, ".env") && ignored(open, ".env.local"));
+  });
+
+  test("a human co-author stays, an AI one goes", () => {
+    const app = project("pairapp");
+    cli(upstream, ["init", app]);
+    const people = ["Ayşe Demir <ayse@example.com>", "Claude Dupont <claude@example.org>", "Devin Carter <devin@example.org>", "Claude Ainsworth <claude@example.org>", "Gemini Clifford <g@example.org>", "Jane Doe <jane@openai.com>"];
+    const tools = ["Claude <noreply@anthropic.com>", "Claude Opus 5.6 (1M context) <noreply@anthropic.com>", "Cursor <cursoragent@cursor.com>", "Copilot <175728472+Copilot@users.noreply.github.com>", "gemini-cli <x@example.com>", "Codex <codex@openai.com>", "OpenAI ChatGPT <bot@example.org>", "Claude Sonnet 5.6 <bot@example.org>", "GitHub Copilot <bot@example.org>", "google-labs-jules[bot] <1+google-labs-jules[bot]@users.noreply.github.com>", "Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>", "aider (gpt-6) <aider@aider.chat>"];
+    write("x\n", app, "README.md");
+    git(app, "add", "README.md");
+    git(app, "commit", "-qm", "docs: add readme", "-m", [...people, ...tools].map((p, i) => `${i % 2 ? "Co-authored-by" : "Co-Authored-By"}: ${p}`).join("\n"));
+    const left = git(app, "log", "-1", "--format=%B").split("\n").filter((l) => /^co-authored-by:/i.test(l)).map((l) => l.replace(/^[^:]*: /, ""));
+    assert.deepEqual(left, people);
+    write("y\n", app, "README.md");
+    assert.throws(() => git(app, "commit", "-qam", "Co-authored-by: handoff"), "only a line with an address is a person");
+  });
+
+  test("secrets in folders with special letters are stopped", () => {
+    const app = project("accentapp");
+    cli(upstream, ["init", app]);
+    for (const file of ["ödeme/.env", "ödeme/.env.local", "ödeme/sunucu.pem", "şifre.key", ".work/öneri.md"]) {
+      write("x\n", app, file);
+      git(app, "add", "-f", file);
+      assert.throws(() => git(app, "commit", "-qm", "chore: add file"), /must stay local/, file);
+      git(app, "rm", "-q", "--cached", file);
+    }
+    write("x\n", app, "ödeme", ".env.example");
+    write("x\n", app, "ödeme", "sayfa.html");
+    git(app, "add", "-f", "ödeme/.env.example", "ödeme/sayfa.html");
+    git(app, "commit", "-qm", "feat: add payment page");
+  });
+
+  test("a repository with a very long file list installs", () => {
+    const large = project("largeapp");
+    const blob = execFileSync("git", ["-C", large, "hash-object", "-w", "--stdin"], { input: "x", encoding: "utf8" }).trim();
+    const names = Array.from({ length: 9000 }, (_, i) => `src/${"long-folder-name/".repeat(7)}${i}.txt`);
+    assert.ok(names.join("\n").length > 1 << 20);
+    execFileSync("git", ["-C", large, "update-index", "--add", "--index-info"], { input: names.map((n) => `100644 ${blob}\t${n}\n`).join("") });
+    const r = cli(upstream, ["init", large]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(stateOf(large).policies.agents_md, "local");
+  });
+
+  test("rule files a team already keeps in git stay there", () => {
+    const team = project("teamapp");
+    write("node_modules\n.env\n.env.*\n!.env.example\n", team, ".gitignore");
+    write("team rules\n", team, "AGENTS.md");
+    git(team, "add", ".gitignore", "AGENTS.md");
+    git(team, "commit", "-qm", "chore: start");
+    assert.equal(cli(upstream, ["init", team]).status, 0);
+    assert.equal(git(team, "status", "--porcelain"), "", "nothing in git changed");
+    assert.deepEqual([stateOf(team).policies.gitignore, stateOf(team).policies.agents_md], ["tracked", "tracked"]);
+    write("team rules, second version\n", team, "AGENTS.md");
+    git(team, "commit", "-qam", "docs: update AGENTS.md");
+    assert.equal(cli(copyOf(team), ["untrack", team]).status, 0);
+    assert.equal(git(team, "ls-files"), ".gitignore\nAGENTS.md\n");
+    assert.match(cli(copyOf(team), ["verify", team]).stdout, /^(?![\s\S]*kitchen files tracked)/);
+    write("mine\n", team, "CLAUDE.md");
+    git(team, "add", "-f", "CLAUDE.md");
+    assert.throws(() => git(team, "commit", "-qm", "docs: add notes"), "other local files stay local");
   });
 }
 

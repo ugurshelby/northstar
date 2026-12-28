@@ -10,7 +10,7 @@ The repository shows finished work. The machine keeps the workshop.
 | README, licence, documentation for readers | `.work/`: brief, plan, decisions, logs, reports, security notes |
 | `.env.example` with empty values | `.env*`, keys, certificates, dumps, recordings, private screenshots |
 
-The CLI keeps the local list in `.git/info/exclude` and in local hooks. `.gitignore` lists itself, unless `policies.gitignore` is `tracked` for a repository that others clone. A hook the project already has is left alone, and so is a hook folder outside `.git`: Northstar's commit check is then not active, so look at the staged list with extra care or ask the owner about combining them. A fresh clone has neither hooks nor local files: run `init` there. When a local file is already in git, `untrack` removes it from git and keeps the copy; older commits still contain it.
+The CLI keeps the local list in `.git/info/exclude` and in local hooks. `.gitignore` lists itself. A team's `.gitignore` and `AGENTS.md` that were in git before the install stay there: `policies.gitignore` and `policies.agents_md` are then `tracked`, and can be set by hand for a repository that others clone (run `repair` after). A hook the project already has is left alone, and so is a hook folder outside `.git`: Northstar's commit check is then not active, so look at the staged list with extra care or ask the owner about combining them. A fresh clone has neither hooks nor local files: run `init` there. When a local file is already in git, `untrack` removes it from git and keeps the copy; older commits still contain it.
 
 A repository that already shares its agent files on purpose keeps them. Ask before changing that.
 

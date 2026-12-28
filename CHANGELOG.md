@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: `untrack` reported success when git refused.** It now checks what is still in git, names it and fails. Names with accents or other special letters are found too.
+- **Fixed: a project's choice to hide `.env.example` was overruled.** An example file that the project ignores stays ignored. Copies from before this version may already carry the added line `!.env.example` in `.gitignore`.
+- **Fixed: human co-authors were removed from commit messages.** Only lines that name an AI tool go, and the word check skips the names of people.
+- **Fixed: the commit check missed secrets in paths with accents or other special letters,** such as `ödeme/.env`. Run `repair` or accept this version to refresh the hook.
+- **Fixed: teams can work with rule files they share in git.** A `.gitignore` or `AGENTS.md` that is in git before the install stays there and can be committed (`policies.gitignore`, `policies.agents_md`). Existing installs keep their setting.
+- Projects: a team that shares `AGENTS.md` in git sets `policies.agents_md` to `tracked` in `state.json` and runs `repair` once. Delete `!.env.example` from `.gitignore` if that file should stay out of git.
+
 ## 6.0.0 - 2026-12-28
 
 Version 6: much smaller, and nothing installs itself any more.

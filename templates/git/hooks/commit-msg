@@ -5,14 +5,22 @@ msg_file="$1"
 
 # Strip tool trailers and footers, whatever a tool's default adds.
 sed -i.ns-bak -E \
-  -e '/^[[:space:]]*(Co-[Aa]uthored-[Bb]y|Claude-Session|Generated-[Bb]y|Assisted-[Bb]y|X-AI-[A-Za-z-]+):/d' \
+  -e '/^[[:space:]]*(Claude-Session|Generated-[Bb]y|Assisted-[Bb]y|X-AI-[A-Za-z-]+):/d' \
   -e '/[Gg]enerated (with|by) \[?(Claude|Cursor|Copilot|Gemini|Antigravity|ChatGPT|Codex|AI)/d' \
   "$msg_file" && rm -f "$msg_file.ns-bak"
+
+# A co-author line goes only when it names an AI tool: by its address, or by a name no person carries. People stay.
+ai_mail='<(noreply@anthropic\.com|cursoragent@cursor\.com|(noreply|codex)@openai\.com|(noreply|aider)@aider\.chat)>|[+]copilot@|copilot(-swe-agent)?\[bot\]|google-labs-jules|devin-ai-integration|gemini-code-assist|(claude|cursor|codex|chatgpt|gemini)(-[a-z-]+)?\[bot\]'
+ai_name='((anthropic|openai|google|github|microsoft)[ -])?(claude([ -]((code|opus|sonnet|haiku|fable|ai|agent)([ -].*)?|[0-9].*))?|copilot([ -].*)?|cursor([ -](ai|agent))?|codex([ -].*)?|chatgpt([ -].*)?|gpt-[0-9].*|gemini([ -]((cli|code|pro|flash)([ -].*)?|[0-9].*))?|antigravity([ -].*)?|devin ai|aider( \(.*)?|windsurf([ -].*)?|opencode)'
+grep -viE "^[[:space:]]*co-authored-by:[[:space:]]*($ai_name[[:space:]]*(<|$)|.*($ai_mail))" "$msg_file" > "$msg_file.ns-bak"
+[ $? -le 1 ] && cat "$msg_file.ns-bak" > "$msg_file"
+rm -f "$msg_file.ns-bak"
 
 banned_file="$(git rev-parse --git-dir)/info/commit-banned"
 [ -f "$banned_file" ] || exit 0
 
-body=$(grep -v '^#' "$msg_file")
+# What is left in co-author lines with an address are people; their names are not checked.
+body=$(grep -v '^#' "$msg_file" | grep -viE '^[[:space:]]*co-authored-by:.*<[^>]*@[^>]*>')
 status=0
 while IFS= read -r pattern || [ -n "$pattern" ]; do
   case "$pattern" in ''|'#'*) continue ;; esac
