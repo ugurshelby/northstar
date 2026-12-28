@@ -37,14 +37,23 @@ a { color: var(--text); text-underline-offset: 4px; text-decoration-color: var(-
 .brand svg { width: 20px; fill: var(--star); }
 
 /* The sky: a long exposure. Everything turns, the pole star stays. */
-.hero { position: relative; min-height: max(620px, 100svh); display: grid; align-items: end; overflow: hidden; background: linear-gradient(#0a101d, #0f2136 52%, #1c4258 82%, #2f5f6b); }
+.hero { position: relative; }
+.stage { position: relative; height: max(620px, 100svh); display: grid; align-items: end; overflow: hidden; background: linear-gradient(#0a101d, #0f2136 52%, #1c4258 82%, #2f5f6b); }
+.arrive { display: none; }
+/* The sky stays in place while the exposure runs. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 620px) {
+  .js .hero { height: 220svh; }
+  .js .stage { position: sticky; top: 0; }
+  .js .hero-text { will-change: opacity, transform; }
+  .js .arrive { display: block; position: absolute; inset: auto 24px 112px; opacity: 0; will-change: opacity, transform; margin: 0 auto; max-width: 24ch; text-align: center; font-size: clamp(var(--t2), 3.6vw, var(--t3)); font-weight: 600; letter-spacing: -.03em; line-height: 1.15; text-wrap: balance; text-shadow: 0 0 24px #0c1828, 0 0 24px #0c1828, 0 0 48px #0c1828; }
+}
 .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-text { position: relative; width: min(1200px, 100% - 48px); margin-inline: auto; padding-bottom: 112px; }
 .hero-text::before { content: ""; position: absolute; z-index: -1; inset: -96px 30% -40px -50vw; background: radial-gradient(closest-side, rgb(9 16 28 / .82), rgb(9 16 28 / .6) 55%, transparent); }
 .hero-text { isolation: isolate; }
 h1 { font-size: clamp(2.25rem, 4.6vw, var(--t4)); }
 h1 span { display: block; }
-.hero p { margin-top: 24px; max-width: 46ch; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
+.hero-text p { margin-top: 24px; max-width: 46ch; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; margin-top: 32px; }
 
 .files { padding-block: 128px; }
@@ -87,29 +96,33 @@ h1 span { display: block; }
 .always { margin-top: 24px; max-width: 52ch; color: var(--soft); }
 .always strong { color: var(--text); font-weight: 600; }
 
-.proof { padding-block: 144px; }
-.proof blockquote { margin-top: 40px; }
-.proof blockquote p { max-width: 26ch; font-size: clamp(var(--t2), 5vw, var(--t4)); line-height: 1.18; letter-spacing: -.03em; font-weight: 500; color: #7f8ea8; text-wrap: pretty; }
-.proof em { font-style: normal; color: var(--text); }
+.relay { padding-block: 144px; }
+.relay ol { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: 4fr 4fr 5fr; gap: 48px; align-items: center; }
+.relay h3 { font-size: var(--t-1); font-weight: 500; color: var(--soft); }
+.relay li > p { margin-top: 12px; font-size: var(--t1); line-height: 1.35; letter-spacing: -.015em; color: #c3cddd; text-wrap: pretty; }
+.relay em { font-style: normal; color: var(--text); font-weight: 500; }
+.relay li > .you { font-size: var(--t0); letter-spacing: 0; color: var(--soft); }
+.relay .between { padding: 32px; border-radius: var(--round); background: var(--lifted); }
+.relay .between h3 { font-family: "Geist Mono", Consolas, monospace; color: var(--star); }
+.relay .between p { font-size: var(--t0); line-height: 1.6; letter-spacing: 0; }
+.relay strong { color: var(--text); font-weight: 600; }
+.relay .note { margin-top: 48px; }
 
 .models { padding-bottom: 144px; }
-.pair { display: grid; grid-template-columns: repeat(12, 1fr); margin-bottom: 64px; }
-.pair figure { grid-row: 1; }
-.pair .a { grid-column: 1 / 9; }
-.pair .b { grid-column: 7 / 13; align-self: end; margin-bottom: -48px; z-index: 1; }
-.pair img { display: block; width: 100%; height: auto; border-radius: var(--round); }
-.pair .b img { box-shadow: 0 0 0 8px var(--night); }
-figcaption { margin-top: 16px; font-size: var(--t-1); color: var(--soft); }
-figcaption strong { color: var(--text); font-weight: 600; }
 .models h2 { max-width: none; }
-.pair .a figcaption { max-width: 28ch; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 48px; }
+.pair iframe { display: block; width: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: var(--round); background: #d3d0cb; color-scheme: light; }
+figcaption { margin-top: 16px; max-width: 44ch; color: var(--soft); text-wrap: pretty; }
+figcaption strong { display: block; color: var(--text); font-weight: 600; font-size: var(--t1); letter-spacing: -.015em; }
+.models .note { margin-top: 40px; }
 
 .install { position: relative; overflow: hidden; background: linear-gradient(var(--night), #0f2136 60%, #17364c); }
 .install-text { position: relative; width: min(960px, 100% - 48px); margin-inline: auto; padding-block: 400px 144px; text-align: center; isolation: isolate; }
 .install-text::before { content: ""; position: absolute; z-index: -1; inset: 300px -160px 40px; background: radial-gradient(closest-side, rgb(12 24 40 / .94), rgb(12 24 40 / .86) 62%, transparent); }
 .install h2 { max-width: none; font-size: clamp(2.25rem, 4.6vw, var(--t4)); }
 .install .lead { margin-inline: auto; color: var(--text); }
-.command { display: flex; align-items: center; gap: 16px; margin-top: 32px; padding: 8px 8px 8px 24px; background: var(--night); border-radius: 999px; text-align: left; }
+.install h3 { margin-top: 32px; font-size: var(--t-1); font-weight: 500; color: #c3cddd; }
+.command { display: flex; align-items: center; gap: 16px; margin-top: 8px; padding: 8px 8px 8px 24px; background: var(--night); border-radius: 999px; text-align: left; }
 .command code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font: 400 var(--t-1)/48px "Geist Mono", Consolas, monospace; }
 .command .button { min-width: 104px; }
 .facts { margin-top: 32px; font-size: var(--t-1); line-height: 1.8; color: #c3cddd; text-wrap: balance; }
@@ -118,23 +131,24 @@ footer { display: flex; flex-wrap: wrap; gap: 0 32px; padding-block: 32px; }
 footer .quiet { color: var(--soft); }
 
 @media (max-width: 800px) {
-  .hero { min-height: max(640px, 100svh); }
+  .stage { height: max(640px, 100svh); }
   .hero-text { padding-bottom: 72px; }
   .hero-text::before { inset: -80px -48px -72px; background: linear-gradient(transparent, rgb(9 16 28 / .72) 22%, rgb(9 16 28 / .72)); }
-  .hero p { font-size: var(--t0); }
+  .hero-text p { font-size: var(--t0); }
   .files, .dial { padding-block: 88px; }
   .reader { margin-top: 32px; margin-inline: -8px; }
-  .tabs button { padding: 0 16px; }
+  .tabs { gap: 0; padding: 8px 8px 0; }
+  .tabs button { flex: 1 0 auto; padding: 0 8px; font-size: .75rem; }
   .sheet { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 24px; min-height: 0; }
   .dial-grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   .gauge svg { max-width: 256px; }
   .choice { flex-direction: column; }
   .choice span { justify-content: center; }
-  .proof { padding-block: 104px; }
+  .relay { padding-block: 104px; }
+  .relay ol { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 40px; }
+  .relay .between { padding: 24px; }
   .models { padding-bottom: 88px; }
-  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-bottom: 48px; }
-  .pair figure, .pair .a, .pair .b { grid-column: 1; grid-row: auto; margin: 0; }
-  .pair .b img { box-shadow: none; }
+  .pair { grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 32px; }
   .install-text { padding-block: 320px 104px; }
   .install-text::before { inset: 240px -24px 24px; }
   .command { flex-direction: column; align-items: stretch; padding: 8px; border-radius: 24px; }

@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Termostat</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #39352f;
+      background: #e7e3dc;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      min-block-size: 100vh;
+      min-block-size: 100svh;
+      margin: 0;
+      padding: 20px 16px;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 40% 24%, #f4f0e9 0%, #eeeae3 36%, transparent 74%),
+        linear-gradient(145deg, #eae6df, #e0dcd4);
+    }
+
+    .thermostat {
+      --size: min(436px, calc(100vw - 54px), max(200px, calc(100vh - 160px)));
+      --size: min(436px, calc(100vw - 54px), max(200px, calc(100svh - 160px)));
+      display: grid;
+      justify-items: center;
+      inline-size: var(--size);
+    }
+
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 clamp(18px, 3.2vh, 30px);
+      color: #62594d;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .29em;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .thermometer {
+      position: relative;
+      inline-size: 11px;
+      block-size: 15px;
+      color: #955f34;
+    }
+
+    .thermometer::before, .thermometer::after {
+      position: absolute;
+      left: 50%;
+      content: "";
+      transform: translateX(-50%);
+    }
+
+    .thermometer::before {
+      top: 0;
+      width: 4px;
+      height: 10px;
+      border: 1px solid;
+      border-bottom: 0;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .thermometer::after {
+      bottom: 0;
+      width: 7px;
+      height: 7px;
+      border: 1px solid;
+      border-radius: 50%;
+      background: radial-gradient(circle, currentColor 0 1px, #f1ede5 1.5px);
+    }
+
+    .dial {
+      --angle: 16.875deg;
+      --sweep: 151.875deg;
+      position: relative;
+      isolation: isolate;
+      inline-size: 100%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background:
+        radial-gradient(circle at 48% 38%, transparent 59%, #8d817126 94%),
+        linear-gradient(146deg, #f2eee6 3%, #e8e2d8 44%, #ded7cb 91%);
+      box-shadow:
+        inset 1px 1px 2px #fffaf0,
+        inset -1px -2px 3px #9b8d7942,
+        -12px -13px 33px #fffaf1b3,
+        15px 23px 37px -12px #6e5b454e,
+        4px 8px 12px -7px #65544144;
+    }
+
+    .dial.is-dragging { cursor: grabbing; }
+
+    :focus-visible {
+      outline: 2px solid #955f34;
+      outline-offset: 5px;
+    }
+
+    .dial > * { pointer-events: none; }
+
+    .track, .seat, .rim, .face, .ticks, .locator {
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    .track {
+      inset: 9.75%;
+      background: conic-gradient(from -135deg,
+        #a77b524f 0deg, #b67b49a6 var(--sweep),
+        #9c8d7440 var(--sweep), #9c8d7430 270deg, transparent 270deg);
+      mask-image: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 100%);
+    }
+
+    .ticks { inset: 0; }
+
+    .tick {
+      position: absolute;
+      inset: 0;
+      transform: rotate(var(--tick-angle));
+    }
+
+    .tick::before {
+      position: absolute;
+      top: 6.3%;
+      left: 50%;
+      width: 1px;
+      height: 1.25%;
+      border-radius: 2px;
+      background: #8b8274a3;
+      box-shadow: 1px 0 #fffaf1c7;
+      content: "";
+      transform: translateX(-50%);
+    }
+
+    .tick.is-major::before {
+      top: 5.45%;
+      height: 2.1%;
+      background: #756b5bb8;
+    }
+
+    .tick.is-active::before { background: #a97143; }
+
+    .tick.is-current::before {
+      top: 5.1%;
+      width: 2px;
+      height: 2.7%;
+      background: #a25829;
+      box-shadow: 0 0 6px #d9924f88, 1px 0 #fff8e9;
+    }
+
+    .endpoint {
+      position: absolute;
+      top: 83.8%;
+      color: #74685a;
+      font-size: clamp(9px, calc(var(--size) * .026), 12px);
+      font-weight: 600;
+      line-height: 1;
+      text-shadow: 0 1px #fff8eb;
+      transform: translateX(-50%);
+    }
+
+    .endpoint-min { left: 24%; }
+    .endpoint-max { left: 76%; }
+
+    .seat {
+      inset: 11.4%;
+      background: linear-gradient(160deg, #bdb1a1, #d7cbbb 48%, #ece2d1);
+      box-shadow: inset 2px 3px 8px #71604a56, 0 1px 1px #f8f0e1;
+    }
+
+    .rim {
+      inset: 12.65%;
+      background: conic-gradient(from -58deg,
+        #fff9ee 0deg, #fffdf6 64deg, #f5ede0 110deg,
+        #d99b5b 150deg, #fac17b 215deg, #ffc984 254deg,
+        #d6a477 297deg, #f8e8d4 342deg, #fff9ee 360deg);
+      box-shadow:
+        0 9px 17px -5px #b2743c7a,
+        0 3px 8px #db9a5b54,
+        0 16px 23px -14px #694c38a6;
+    }
+
+    .face {
+      display: grid;
+      inset: 13.3% 13.3% 13.75%;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 32% 15%, #fffaf48f, transparent 65%),
+        linear-gradient(147deg, #f1ede6, #e9e3d9 66%, #ded8ce);
+      box-shadow:
+        inset 0 1px 1px #fffcf4,
+        inset -1px -2px 3px #a2958240,
+        0 2px 2px #73614c66;
+    }
+
+    .locator {
+      inset: 0;
+      transform: rotate(var(--angle));
+      transition: transform 150ms ease-out;
+    }
+
+    .is-dragging .locator { transition: none; }
+
+    .locator::before {
+      position: absolute;
+      top: 16%;
+      left: 50%;
+      width: 1.65%;
+      min-width: 5px;
+      height: 1.65%;
+      min-height: 5px;
+      border: 1px solid #b77948;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 28%, #ffe1af, #d99456 65%, #ab6939);
+      box-shadow: 0 1px 1px #fffcf3, 0 0 8px #a9602948;
+      content: "";
+      transform: translateX(-50%);
+    }
+
+    .readout {
+      display: grid;
+      gap: calc(var(--size) * .033);
+      justify-items: center;
+      transform: translateY(2%);
+    }
+
+    .readout-label {
+      color: #746859;
+      font-size: clamp(8px, calc(var(--size) * .026), 11px);
+      font-weight: 650;
+      letter-spacing: .185em;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+
+    .readout-value {
+      display: flex;
+      align-items: flex-start;
+      gap: calc(var(--size) * .02);
+      color: #37332e;
+      text-shadow: 0 1px 1px #fffbf2dc;
+    }
+
+    .temperature {
+      font-family: "Segoe UI Variable Display", "Segoe UI Light", "Helvetica Neue", system-ui, sans-serif;
+      font-size: calc(var(--size) * .233);
+      font-variant-numeric: lining-nums tabular-nums;
+      font-weight: 300;
+      letter-spacing: -.075em;
+      line-height: .87;
+    }
+
+    .fraction { font-size: .49em; letter-spacing: -.06em; }
+
+    .unit {
+      margin-top: .04em;
+      color: #7c6b58;
+      font-size: calc(var(--size) * .066);
+      font-weight: 350;
+      letter-spacing: -.05em;
+      line-height: 1;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      inline-size: min(100%, 264px);
+      margin-top: clamp(24px, 4.6vh, 42px);
+    }
+
+    .hint {
+      margin: 0;
+      color: #6e6356;
+      font-size: clamp(8px, calc(var(--size) * .026), 10px);
+      font-weight: 650;
+      letter-spacing: .14em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .step {
+      display: grid;
+      flex: 0 0 46px;
+      block-size: 46px;
+      padding: 0;
+      place-items: center;
+      border: 1px solid #fff9eb9c;
+      border-radius: 50%;
+      color: #645748;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      background: linear-gradient(145deg, #f4efe6, #e7dfd3);
+      box-shadow: inset 0 -1px 1px #9e8d7529, -4px -4px 8px #fcf7ecad, 4px 5px 10px #7b684d30;
+      transition: transform 130ms ease, background 130ms ease, box-shadow 130ms ease;
+    }
+
+    .step::before, .step-plus::after {
+      grid-area: 1 / 1;
+      width: 13px;
+      height: 1px;
+      border-radius: 1px;
+      background: currentColor;
+      content: "";
+    }
+
+    .step-plus::after { transform: rotate(90deg); }
+
+    @media (hover: hover) {
+      .step:hover:not([aria-disabled="true"]) { background: #f6efe4; }
+    }
+
+    .step:active:not([aria-disabled="true"]) {
+      transform: translateY(1px) scale(.96);
+      box-shadow: inset 2px 3px 6px #7b684d2b, inset -2px -2px 5px #fff9ef8c;
+    }
+
+    .step[aria-disabled="true"] { color: #a79b8c; cursor: default; }
+
+    @media (max-height: 380px) {
+      body { padding-block: 12px; }
+
+      .thermostat {
+        --size: min(436px, calc(100vw - 54px), max(126px, calc(100vh - 118px)));
+        --size: min(436px, calc(100vw - 54px), max(126px, calc(100svh - 118px)));
+      }
+
+      h1 { margin-bottom: 14px; }
+      .controls { margin-top: 15px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .locator, .step { transition: none; }
+    }
+
+    @media (forced-colors: active) {
+      .dial, .face, .step { border: 1px solid ButtonText; }
+      .step::before, .step::after { background: ButtonText; forced-color-adjust: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="thermostat" aria-labelledby="title">
+    <h1 id="title"><span class="thermometer" aria-hidden="true"></span>Termostat</h1>
+
+    <div class="dial" role="slider" tabindex="0" aria-labelledby="target-label"
+         aria-describedby="hint" aria-valuemin="12" aria-valuemax="28" aria-valuenow="21"
+         aria-valuetext="21 santigrat derece">
+      <div class="track" aria-hidden="true"></div>
+      <div class="ticks" aria-hidden="true"></div>
+      <span class="endpoint endpoint-min" aria-hidden="true">12</span>
+      <span class="endpoint endpoint-max" aria-hidden="true">28</span>
+      <div class="seat" aria-hidden="true"></div>
+      <div class="rim" aria-hidden="true"></div>
+      <div class="face">
+        <div class="readout">
+          <span class="readout-label" id="target-label">Hedef sıcaklık</span>
+          <div class="readout-value" aria-hidden="true">
+            <span class="temperature"><span id="whole">21</span><span class="fraction" id="fraction" hidden>,5</span></span>
+            <span class="unit">°C</span>
+          </div>
+        </div>
+      </div>
+      <div class="locator" aria-hidden="true"></div>
+    </div>
+
+    <div class="controls">
+      <button class="step step-minus" type="button" aria-label="Sıcaklığı 0,5 derece azalt"></button>
+      <p class="hint" id="hint">Sürükleyerek ayarla</p>
+      <button class="step step-plus" type="button" aria-label="Sıcaklığı 0,5 derece artır"></button>
+    </div>
+  </main>
+
+  <script>
+    const dial = document.querySelector('.dial');
+    const scale = document.querySelector('.ticks');
+    const whole = document.querySelector('#whole');
+    const fraction = document.querySelector('#fraction');
+    const minus = document.querySelector('.step-minus');
+    const plus = document.querySelector('.step-plus');
+    const minimum = Number(dial.getAttribute('aria-valuemin'));
+    const maximum = Number(dial.getAttribute('aria-valuemax'));
+    const step = 0.5;
+    const startAngle = -135;
+    const sweep = 270;
+    const tickCount = (maximum - minimum) / step;
+    const ticks = [];
+
+    let value = Number(dial.getAttribute('aria-valuenow'));
+    let position = value;
+    let renderedValue;
+    let frame = 0;
+    let gesture = null;
+
+    function clamp(temperature) {
+      return Math.min(maximum, Math.max(minimum, temperature));
+    }
+
+    function angleFor(temperature) {
+      return startAngle + (temperature - minimum) * sweep / (maximum - minimum);
+    }
+
+    for (let index = 0; index <= tickCount; index += 1) {
+      const tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.classList.toggle('is-major', index % 4 === 0);
+      tick.style.setProperty('--tick-angle', `${angleFor(minimum + index * step)}deg`);
+      ticks.push(tick);
+    }
+    scale.replaceChildren(...ticks);
+
+    function render() {
+      frame = 0;
+      const angle = angleFor(position);
+      dial.style.setProperty('--angle', `${angle}deg`);
+      dial.style.setProperty('--sweep', `${angle - startAngle}deg`);
+      if (value === renderedValue) return;
+
+      const currentTick = (value - minimum) / step;
+      ticks.forEach((tick, index) => {
+        tick.classList.toggle('is-active', index < currentTick);
+        tick.classList.toggle('is-current', index === currentTick);
+      });
+      whole.textContent = Math.floor(value);
+      fraction.hidden = Number.isInteger(value);
+      dial.setAttribute('aria-valuenow', value);
+      dial.setAttribute('aria-valuetext', `${String(value).replace('.', ',')} santigrat derece`);
+      minus.setAttribute('aria-disabled', value === minimum);
+      plus.setAttribute('aria-disabled', value === maximum);
+      renderedValue = value;
+    }
+
+    function setTemperature(next, dragging = false) {
+      position = clamp(next);
+      value = Math.round(position / step) * step;
+      if (!dragging) position = value;
+      if (!frame) frame = requestAnimationFrame(render);
+    }
+
+    function pointFor(event, bounds) {
+      const x = event.clientX - (bounds.left + bounds.width / 2);
+      const y = event.clientY - (bounds.top + bounds.height / 2);
+      return { x, y, radius: Math.hypot(x, y), angle: Math.atan2(x, -y) * 180 / Math.PI };
+    }
+
+    dial.addEventListener('pointerdown', (event) => {
+      if (gesture || event.button !== 0) return;
+      const bounds = dial.getBoundingClientRect();
+      const point = pointFor(event, bounds);
+      if (point.radius > bounds.width / 2) return;
+
+      dial.focus({ preventScroll: true });
+      dial.setPointerCapture(event.pointerId);
+      dial.classList.add('is-dragging');
+      gesture = {
+        id: event.pointerId, bounds, start: point, previous: point, moved: false,
+        axis: point.radius >= bounds.width * .24 ? 'rotate' : null
+      };
+    });
+
+    function move(event) {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      const point = pointFor(event, gesture.bounds);
+      const { start, previous, bounds } = gesture;
+      if (!gesture.moved) {
+        const x = point.x - start.x;
+        const y = point.y - start.y;
+        if (Math.hypot(x, y) < 3) return;
+        gesture.moved = true;
+        gesture.axis ??= Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+      }
+
+      if (gesture.axis === 'rotate') {
+        const center = bounds.width * .14;
+        if (point.radius >= center && previous.radius >= center) {
+          const delta = ((point.angle - previous.angle + 540) % 360) - 180;
+          setTemperature(position + delta * (maximum - minimum) / sweep, true);
+        }
+      } else {
+        const delta = gesture.axis === 'x' ? point.x - previous.x : previous.y - point.y;
+        setTemperature(position + delta * (maximum - minimum) / (bounds.width * .83), true);
+      }
+      gesture.previous = point;
+    }
+
+    function finish(event) {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      if (event.type === 'pointerup') {
+        move(event);
+        const { start, bounds, moved } = gesture;
+        if (!moved && start.radius >= bounds.width * .37 && Math.abs(start.angle) <= 140) {
+          setTemperature(minimum + (start.angle - startAngle) * (maximum - minimum) / sweep);
+        }
+      }
+      gesture = null;
+      dial.classList.remove('is-dragging');
+      setTemperature(value);
+    }
+
+    dial.addEventListener('pointermove', move);
+    dial.addEventListener('pointerup', finish);
+    dial.addEventListener('pointercancel', finish);
+    dial.addEventListener('lostpointercapture', finish);
+
+    dial.addEventListener('keydown', (event) => {
+      const adjustments = {
+        ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step,
+        PageUp: 2, PageDown: -2, Home: minimum - value, End: maximum - value
+      };
+      if (!Object.hasOwn(adjustments, event.key)) return;
+      event.preventDefault();
+      setTemperature(value + adjustments[event.key]);
+    });
+
+    minus.addEventListener('click', () => setTemperature(value - step));
+    plus.addEventListener('click', () => setTemperature(value + step));
+    render();
+  </script>
+</body>
+</html>

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The README is half as long, starts with an example of one agent picking up from another, and links to the website.
+- The website shows the same example, runs two thermostats made by different models, gives the Claude Code plugin command, and draws its sky on the graphics card.
+
 ## 6.0.1 - 2026-12-28
 
 - **Fixed: `untrack` reported success when git refused.** It now checks what is still in git, names it and fails. Names with accents or other special letters are found too.

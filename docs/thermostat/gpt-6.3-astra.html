@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termostat</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 43%, #fff1, transparent 59%),
+        linear-gradient(#c8c8c8, #c6c6c6 24%, #bcbcbc 81%, #bababa);
+    }
+    .dial {
+      --light: 255, 165, 84;
+      --angle: 14deg;
+      --x: 50%;
+      --y: 50%;
+      position: relative;
+      isolation: isolate;
+      font-size: min(.69vmin, 5.6px);
+      font-size: min(.69dvmin, 5.6px);
+      width: 100em;
+      height: 100em;
+      border-radius: 50%;
+      outline: none;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dial > *, .knob > * {
+      position: absolute;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .well {
+      inset: 0;
+      background:
+        radial-gradient(circle, transparent 51%, #f5e6de44 63%, transparent 71%),
+        linear-gradient(#d6d2d0, #d3cdca 50%, #c3bcb7 88%, #bdbab8);
+      box-shadow:
+        inset 0 .65em 2.1em #67534614,
+        0 -.38em .6em #fff9f358,
+        0 -1em 4em .2em #fff1e568;
+      mask-image: linear-gradient(black 60%, #000d 79%, transparent 100%);
+      -webkit-mask-image: linear-gradient(black 60%, #000d 79%, transparent 100%);
+    }
+    .shadow {
+      inset: 12% 12% 11%;
+      background: #a59389;
+      box-shadow:
+        0 2em 3.8em 1.3em #8b655342,
+        0 7em 6em 1em #77503b42,
+        0 12em 7em -3em #56372930;
+      transition: transform .24s ease-out;
+    }
+    .light {
+      inset: 10.7% 9.85% 9.1%;
+      background: linear-gradient(#ede1d9 4%, rgba(var(--light), .95) 75%);
+      box-shadow:
+        0 -1.4em 4.4em .45em #fff0e49c,
+        0 1.2em 5.5em 1.4em rgba(var(--light), .27),
+        0 .55em 2.4em .25em rgba(var(--light), .52),
+        inset 0 -.8em .9em rgba(255, 249, 209, .52);
+    }
+    .knob {
+      inset: 10% 10.4% 10.8%;
+      background: linear-gradient(#fffdfb, #ebe7e5 25%, #c5c2c0 56%, #b9b8b7 100%);
+      box-shadow:
+        inset 0 .18em .35em #fffc,
+        inset 0 -.2em .3em #65594d24,
+        0 .18em .3em #71594427;
+      transition: transform .32s cubic-bezier(.22, 1.55, .38, 1);
+    }
+    .face {
+      inset: 1.08em;
+      overflow: hidden;
+      background: linear-gradient(#dadada, #d5d5d5 49%, #d1d1d1 97%);
+      box-shadow:
+        inset 0 .22em .35em #857f7b19,
+        inset 0 -.18em .4em #fff5,
+        0 -.1em .22em #817e7b20,
+        0 .22em .25em #fff9;
+    }
+    .face::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--x) var(--y), #ffffff24, transparent 59%);
+      opacity: 0;
+      transition: opacity .24s;
+    }
+    .grain {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: .047;
+      mix-blend-mode: soft-light;
+    }
+    .readout {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: #37332d;
+      stroke-width: 4.4;
+      filter: drop-shadow(0 .4em .4em #fff7) drop-shadow(0 0 1.2em #f1c59244);
+    }
+    .degree { stroke: #aaa; stroke-width: 2.8 }
+    .scale, .marker {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity .38s;
+    }
+    .scale {
+      stroke: #70655b69;
+      stroke-linecap: round;
+      filter: drop-shadow(0 .25em .1em #fffa);
+    }
+    .marker {
+      transform: rotate(var(--angle));
+      transition: opacity .38s, transform .13s ease-out;
+    }
+    .marker::before {
+      content: "";
+      position: absolute;
+      top: 3.2%;
+      left: 49.5%;
+      width: 1%;
+      height: 4%;
+      border-radius: 1em;
+      background: #fffaf2;
+      box-shadow: 0 0 .8em .28em rgb(var(--light)), 0 0 2em .65em rgba(var(--light), .7);
+    }
+    .dial.active .scale, .dial.active .marker,
+    .dial:focus-visible .scale, .dial:focus-visible .marker {
+      opacity: 1;
+      transition-duration: .12s;
+    }
+    .dial:focus-visible { outline: .5em solid #73675e; outline-offset: 1.6em }
+    .dial.pressed { cursor: grabbing }
+    .pressed .marker { transition-property: opacity }
+    .pressed .knob {
+      transform: translateY(.6em) scale(.991);
+      transition: transform .09s;
+    }
+    .pressed .shadow { transform: translateY(-1.5em) scale(.98) }
+    .pressed .face::before { opacity: 1 }
+    @media (prefers-reduced-motion: reduce) {
+      .dial *, .dial *::before { transition: none !important }
+      .pressed .knob, .pressed .shadow { transform: none }
+    }
+  </style>
+</head>
+<body>
+  <main class="dial" role="slider" tabindex="0" aria-label="Hedef sıcaklık"
+        aria-valuemin="10" aria-valuemax="30" aria-valuenow="21" aria-valuetext="21 °C"
+        aria-description="Ortadan yukarı veya sağa sürükleyin ya da kenarı çevirin. Sol yarıya dokunarak azaltın, sağ yarıya dokunarak artırın. Ok tuşlarıyla yarım derece ayarlayın.">
+    <div class="well" aria-hidden="true"></div>
+    <div class="shadow" aria-hidden="true"></div>
+    <div class="light" aria-hidden="true"></div>
+    <svg class="grain" aria-hidden="true">
+      <filter id="texture">
+        <feTurbulence type="fractalNoise" baseFrequency=".83" numOctaves="2" stitchTiles="stitch"/>
+      </filter>
+      <rect width="100%" height="100%" filter="url(#texture)"/>
+    </svg>
+    <svg class="scale" aria-hidden="true" viewBox="0 0 400 400">
+      <path id="minor" stroke-width="1.3"/>
+      <path id="major" stroke-width="2.1"/>
+    </svg>
+    <div class="marker" aria-hidden="true"></div>
+    <div class="knob" aria-hidden="true">
+      <div class="face">
+        <svg viewBox="0 0 300 300" class="readout">
+          <g id="number" transform="translate(112 125)">
+            <path id="tens"/>
+            <path id="ones"/>
+            <g id="half" display="none">
+              <circle cx="0" cy="57" r="3" fill="#37332d" stroke="none"/>
+              <path transform="translate(10 21) scale(.65)" stroke-width="5.6"/>
+            </g>
+            <circle class="degree" cy="-18.5" r="5.6"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </main>
+  <script>
+    const dial = document.querySelector('.dial');
+    const number = document.querySelector('#number');
+    const tens = document.querySelector('#tens');
+    const ones = document.querySelector('#ones');
+    const half = document.querySelector('#half');
+    const degree = document.querySelector('.degree');
+    const min = 10, max = 30, step = .5;
+    const clamp = n => Math.min(max, Math.max(min, n));
+
+    // Each numeral has its own width and shares the same 59-unit baseline.
+    const digits = [
+      [45, 'M22.5 0 C-7 0 -7 59 22.5 59 C52 59 52 0 22.5 0Z'],
+      [19, 'M0 0 H18 V61'],
+      [44, 'M1 8 Q8 -1 22 0 C42 0 46 15 32 29 L3 57 V59 H44'],
+      [42, 'M1 0 H39 V1 L19 25 H22 C50 25 47 59 21 59 Q7 59 0 51'],
+      [49, 'M31 -1 L1 42 H49 M37 25 V61'],
+      [42, 'M39 0 H6 L3 25 H19 C49 25 46 59 20 59 Q7 59 0 51'],
+      [43, 'M38 3 Q33 0 25 0 C7 0 1 14 1 31 C1 50 9 59 23 59 C49 59 50 23 24 23 Q7 22 2 38'],
+      [43, 'M1 14 V0 H41 V1 L16 60'],
+      [44, 'M22 27 C-3 27 -3 0 22 0 C47 0 47 27 22 27 C-7 27 -7 59 22 59 C51 59 51 27 22 27Z'],
+      [43, 'M5 56 Q10 59 18 59 C36 59 42 45 42 28 C42 9 34 0 20 0 C-6 0 -7 36 19 36 Q36 37 41 21']
+    ];
+    half.querySelector('path').setAttribute('d', digits[5][1]);
+
+    const angle = n => (n - 20) * 14;
+    const ticks = ['', ''];
+    for (let n = min; n <= max; n += step) {
+      const a = angle(n) * Math.PI / 180;
+      const major = n % 2 === 0;
+      const point = r => (200 + r * Math.sin(a)) + ' ' + (200 - r * Math.cos(a));
+      ticks[+major] += 'M' + point(174) + 'L' + point(major ? 186 : 180);
+    }
+    document.querySelector('#minor').setAttribute('d', ticks[0]);
+    document.querySelector('#major').setAttribute('d', ticks[1]);
+
+    let value = 21, shown, frame, timer, drag;
+    function paint() {
+      frame = 0;
+      dial.style.setProperty('--angle', angle(value) + 'deg');
+      const n = Math.round(value / step) * step;
+      if (n === shown) return;
+      shown = n;
+      const [w, first] = digits[Math.floor(n / 10)];
+      const [v, last] = digits[Math.floor(n) % 10];
+      const end = w + 9 + v;
+      const width = end + (n % 1 ? 47 : 0);
+      tens.setAttribute('d', first);
+      ones.setAttribute('d', last);
+      ones.setAttribute('transform', 'translate(' + (w + 9) + ' 0)');
+      half.setAttribute('display', n % 1 ? 'inline' : 'none');
+      half.setAttribute('transform', 'translate(' + (end + 10) + ' 0)');
+      degree.setAttribute('cx', width + 18);
+      number.setAttribute('transform', 'translate(' + (147 - width / 2) + ' 125)');
+      dial.setAttribute('aria-valuenow', n);
+      dial.setAttribute('aria-valuetext', String(n).replace('.', ',') + ' °C');
+      const cold = Math.max(0, (21 - n) / 11);
+      const hot = Math.max(0, (n - 21) / 9);
+      const rgb = [255 - 156 * cold, 165 + 43 * cold - 71 * hot, 84 + 171 * cold - 32 * hot];
+      dial.style.setProperty('--light', rgb.map(Math.round).join(','));
+    }
+    function setValue(next) {
+      value = clamp(next);
+      if (!frame) frame = requestAnimationFrame(paint);
+      dial.classList.add('active');
+      clearTimeout(timer);
+      if (!drag) timer = setTimeout(() => dial.classList.remove('active'), 950);
+    }
+    paint();
+
+    dial.addEventListener('pointerdown', e => {
+      if (drag || !e.isPrimary || e.button !== 0) return;
+      const rect = dial.getBoundingClientRect();
+      const size = rect.width;
+      const cx = rect.left + size / 2, cy = rect.top + size / 2;
+      const x = e.clientX - cx, y = e.clientY - cy;
+      drag = {
+        id: e.pointerId, cx, cy, size, x, y, axis: null,
+        rotary: Math.hypot(x, y) > size * .27,
+        angle: Math.atan2(y, x)
+      };
+      dial.setPointerCapture(e.pointerId);
+      dial.focus({ preventScroll: true });
+      dial.classList.add('pressed');
+      dial.style.setProperty('--x', '50%');
+      dial.style.setProperty('--y', '50%');
+      setValue(value);
+    });
+
+    function move(e) {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      const x = e.clientX - d.cx, y = e.clientY - d.cy;
+      const dx = x - d.x, dy = y - d.y;
+      if (!d.axis) {
+        if (Math.hypot(dx, dy) < 4) return;
+        d.axis = d.rotary ? 'turn' : Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (d.axis === 'turn') {
+        // Ignore the center and unwrap the angle across the left edge.
+        const a = Math.atan2(y, x);
+        if (Math.hypot(x, y) < d.size * .12) d.angle = null;
+        else {
+          if (d.angle !== null) {
+            const delta = a - d.angle;
+            setValue(value + Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI / 14);
+          }
+          d.angle = a;
+        }
+      } else {
+        setValue(value + (d.axis === 'x' ? dx : -dy) * (max - min) / d.size);
+      }
+      d.x = x;
+      d.y = y;
+      dial.style.setProperty('--x', 50 + 65 * x / d.size + '%');
+      dial.style.setProperty('--y', 50 + 65 * y / d.size + '%');
+    }
+    function finish(e) {
+      if (!drag || drag.id !== e.pointerId) return;
+      if (e.type === 'pointerup') {
+        move(e);
+        if (!drag.axis) value += drag.x < 0 ? -step : step;
+      }
+      drag = null;
+      dial.classList.remove('pressed');
+      setValue(Math.round(value / step) * step);
+    }
+    dial.addEventListener('pointermove', move);
+    dial.addEventListener('pointerup', finish);
+    dial.addEventListener('pointercancel', finish);
+    dial.addEventListener('lostpointercapture', finish);
+
+    dial.addEventListener('keydown', e => {
+      if (drag || e.altKey || e.ctrlKey || e.metaKey) return;
+      const keys = {
+        ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step,
+        PageUp: 2, PageDown: -2, Home: min - value, End: max - value
+      };
+      if (!Object.hasOwn(keys, e.key)) return;
+      e.preventDefault();
+      setValue(value + keys[e.key]);
+    });
+    let wheel = 0, lastWheel = 0;
+    dial.addEventListener('wheel', e => {
+      if (drag || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      if (e.timeStamp - lastWheel > 180 || wheel * e.deltaY < 0) wheel = 0;
+      lastWheel = e.timeStamp;
+      wheel += e.deltaY * (e.deltaMode ? 20 : 1);
+      if (Math.abs(wheel) >= 40) {
+        setValue(value - Math.sign(wheel) * step);
+        wheel = 0;
+      }
+    }, { passive: false });
+  </script>
+</body>
+</html>

@@ -20,122 +20,205 @@ const AGENTS = [
   { name: "Antigravity", r: 0.6, a: 1.2 },
 ];
 
+const clamp = (n) => Math.min(1, Math.max(0, n));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+
+// Draws every star trail in one call on the graphics card. Returns null when that is not available.
+function trails(canvas, stars) {
+  const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
+  if (!gl) return null;
+  const STEPS = 96;
+  const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, "#version 300 es\nprecision highp float;" + source); gl.compileShader(s); return s; };
+  const program = gl.createProgram();
+  gl.attachShader(program, shader(gl.VERTEX_SHADER, `
+    layout(location=0) in vec4 star;   // distance, angle, width, opacity
+    layout(location=1) in vec3 tint;
+    uniform vec2 size, pole; uniform float open, far, zoom;
+    out vec2 at; flat out vec2 ring; flat out vec4 ink;
+    void main() {
+      float r = (14. + star.x * far) * zoom, t = float(gl_VertexID / 2) / ${STEPS}.;
+      float side = float(gl_VertexID % 2) * 2. - 1., a = star.y - open * t;
+      at = vec2(cos(a), sin(a)) * (r + side * (star.z * .5 + 2.));
+      ring = vec2(r, star.z * .5); ink = vec4(tint, star.w);
+      vec2 p = (pole + at) / size * 2. - 1.;
+      gl_Position = vec4(p.x, -p.y, 0, 1);
+    }`));
+  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
+    in vec2 at; flat in vec2 ring; flat in vec4 ink; uniform float dpr; out vec4 colour;
+    void main() {
+      float edge = abs(length(at) - ring.x);
+      float cover = clamp((ring.y - edge) * dpr + .5, 0., 1.) * min(1., ring.y * 2. * dpr);
+      colour = vec4(ink.rgb, 1) * ink.a * cover;
+    }`));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  const data = new Float32Array(stars.flatMap((s) => [s.r, s.a, s.w, s.o, ...[1, 3, 5].map((i) => parseInt(s.c.slice(i, i + 2), 16) / 255)]));
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  [[4, 0], [3, 16]].forEach(([n, from], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 28, from); gl.vertexAttribDivisor(i, 1); });
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const at = Object.fromEntries(["size", "pole", "open", "far", "zoom", "dpr"].map((n) => [n, gl.getUniformLocation(program, n)]));
+  return (v) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(at.size, v.w, v.h); gl.uniform2f(at.pole, v.cx, v.cy);
+    for (const n of ["open", "far", "zoom", "dpr"]) gl.uniform1f(at[n], v[n]);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (STEPS + 1) * 2, v.count);
+  };
+}
+
 function sky(canvas) {
   const hero = canvas.dataset.sky === "hero";
+  const section = canvas.closest("section");
+  const text = section.querySelector(".hero-text"), arrive = section.querySelector(".arrive");
   const ctx = canvas.getContext("2d");
   const random = seeded(hero ? 7 : 11);
   const stars = Array.from({ length: 1150 }, () => {
     const bright = random() ** 5;
     return { r: random() ** 0.62, a: random() * Math.PI * 2, w: 0.5 + bright * 1.6, o: 0.16 + bright * 0.75 + random() * 0.16, c: COLOURS[(random() * COLOURS.length) | 0] };
   });
-  let w, h, cx, cy, far, small, visible = true, drawn = -1, intro = still.matches ? 1 : 0;
+  const back = canvas.cloneNode();
+  canvas.before(back);
+  let paint = trails(back, stars);
+  back.addEventListener("webglcontextlost", () => { paint = null; back.remove(); drawn = ""; ask(); });
+  let w, h, dpr, small, count, names, ridge;
+  let visible = true, frame = 0, last = 0, started = 0;
+  let intro = still.matches ? 1 : 0, at = -1, drawn = "";
+
+  // Names are painted once, with a soft night halo for contrast over the trails, then moved as pictures.
+  function sprite(text, font, colour) {
+    const c = document.createElement("canvas"), x = c.getContext("2d");
+    x.font = font;
+    const wide = Math.ceil(x.measureText(text).width), pad = 16, tall = 24;
+    c.width = (wide + pad * 2) * dpr; c.height = (tall + pad * 2) * dpr;
+    x.scale(dpr, dpr);
+    x.font = font; x.textBaseline = "middle"; x.fillStyle = colour;
+    x.shadowColor = "#0c1828"; x.shadowBlur = 10 * dpr;
+    for (let i = 0; i < 3; i++) x.fillText(text, pad, pad + tall / 2);
+    return { c, wide, w: wide + pad * 2, h: tall + pad * 2 };
+  }
+  const place = (s, x, y) => ctx.drawImage(s.c, x - s.w / 2, y - s.h / 2, s.w, s.h);
 
   function size() {
-    const box = canvas.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    w = box.width; h = box.height; small = w < 800;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx = hero ? (small ? w * 0.5 : w * 0.69) : w / 2;
-    cy = hero ? (small ? h * 0.29 : h * 0.4) : (small ? 168 : 208);
-    far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
-    drawn = -1;
+    w = canvas.clientWidth; h = canvas.clientHeight; small = w < 800;
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = back.width = Math.round(w * dpr); canvas.height = back.height = Math.round(h * dpr);
+    count = hero ? (small ? 620 : stars.length) : (small ? 130 : 330);
+    if (hero) {
+      const family = 'Geist, "Segoe UI", sans-serif';
+      names = AGENTS.map((g) => sprite(g.name, `500 ${small ? 14 : 16}px ${family}`, "#eaf0f8"));
+      names.pole = sprite("Your project", `600 ${small ? 15 : 17}px ${family}`, "#ffd9a0");
+      ridge = new Path2D(); // joins the sky to the page below
+      ridge.moveTo(0, h + 1);
+      for (let x = 0; x <= w + 8; x += 8) {
+        const u = x / 1280;
+        ridge.lineTo(x, h - 34 - 20 * Math.sin(u * 5.1 + 1.2) - 11 * Math.sin(u * 13.7) - 4 * Math.sin(u * 37 + 2) - 2 * Math.sin(u * 91));
+      }
+      ridge.lineTo(w, h + 1); ridge.closePath();
+    }
+    drawn = "";
   }
 
-  // Text on the sky gets a soft night halo, drawn twice for enough contrast over the trails.
-  function label(text, x, y) {
-    ctx.shadowColor = "#0c1828"; ctx.shadowBlur = 10 * (canvas.width / w);
-    for (let i = 0; i < 3; i++) ctx.fillText(text, x, y);
-    ctx.shadowBlur = 0;
-  }
-
-  // How long the shutter has been open, in radians.
-  function exposure() {
-    const box = canvas.getBoundingClientRect();
-    if (hero) return 0.03 + intro * 0.92 + Math.min(1, Math.max(0, -box.top / h)) * 1.7;
-    const seen = Math.min(1, Math.max(0, (innerHeight - box.top) / Math.min(h, innerHeight)));
-    return 0.6 + (still.matches ? 1 : seen ** 1.5) * (Math.PI * 2 - 0.6);
+  // Where the page is: 0 when the section starts, 1 when its part of the scroll is over.
+  function target() {
+    if (still.matches) return hero ? 0 : 1;
+    const box = section.getBoundingClientRect();
+    if (hero) return clamp(-box.top / Math.max(1, box.height - h));
+    return clamp((innerHeight - box.top) / Math.min(h, innerHeight)) ** 1.5;
   }
 
   function draw() {
-    const open = exposure();
-    if (Math.abs(open - drawn) < 0.002) return;
-    drawn = open;
+    const key = at.toFixed(4) + intro.toFixed(4);
+    if (key === drawn) return;
+    drawn = key;
+    // How long the shutter has been open, in radians. The camera closes in on the pole as it does.
+    const open = hero ? 0.03 + intro * 0.92 + at * 2.1 : mix(0.6, Math.PI * 2, at);
+    const near = hero ? smooth(at) : 0, zoom = 1 + near * 0.22;
+    const cx = hero ? w * mix(small ? 0.5 : 0.69, 0.5, near) : w / 2;
+    const cy = hero ? h * mix(small ? 0.29 : 0.4, small ? 0.38 : 0.42, near) : (small ? 168 : 208);
+    const far = hero ? Math.hypot(w * 0.69, h * 0.71) : Math.hypot(w / 2, h - cy);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.lineCap = "round";
-    const count = hero ? (small ? 620 : stars.length) : (small ? 130 : 330);
-    for (let i = 0; i < count; i++) {
-      const s = stars[i], r = 14 + s.r * far;
-      ctx.globalAlpha = s.o;
-      ctx.strokeStyle = s.c;
-      ctx.lineWidth = s.w;
+    // The northern sky turns anticlockwise around the pole.
+    if (paint) paint({ w, h, dpr, cx, cy, open, far, zoom, count });
+    // Without the graphics card: one stroke per star. Joining them into larger paths measured far slower.
+    else for (let i = 0; i < count; i++) {
+      const s = stars[i], r = (14 + s.r * far) * zoom;
+      ctx.globalAlpha = s.o; ctx.strokeStyle = s.c; ctx.lineWidth = s.w;
       ctx.beginPath();
-      // The northern sky turns anticlockwise around the pole.
       ctx.arc(cx, cy, r, s.a - open, s.a);
       ctx.stroke();
     }
 
     if (hero) {
-      const unit = small ? w * 0.66 : Math.min(w * 0.42, h * 0.8, (cy - 40) * 2);
-      ctx.font = `500 ${small ? 14 : 16}px Geist, "Segoe UI", sans-serif`;
-      ctx.textBaseline = "middle";
-      for (const g of AGENTS) {
-        const r = g.r * unit, head = g.a - open;
-        ctx.globalAlpha = 0.9; ctx.strokeStyle = "#eaf0f8"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, cy, r, head, head + open); ctx.stroke();
-        const x = cx + Math.cos(head) * r, y = cy + Math.sin(head) * r;
-        ctx.globalAlpha = 1; ctx.fillStyle = "#eaf0f8";
+      const unit = (small ? w * 0.66 : Math.min(w * 0.42, h * 0.8, (h * 0.4 - 40) * 2)) * mix(1, small ? 1 : 0.92, near);
+      ctx.strokeStyle = ctx.fillStyle = "#eaf0f8"; ctx.lineWidth = 2;
+      AGENTS.forEach((g, i) => {
+        const r = (small ? 0.34 + (g.r - 0.28) * 0.8 : g.r) * unit, a = g.a - open, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.arc(cx, cy, r, a, g.a); ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
-        const wide = ctx.measureText(g.name).width;
-        // Trails run clockwise from each head, so the name goes on the clear side.
-        const left = Math.sin(head) < 0 || x + 14 + wide > w - 16;
-        ctx.textAlign = left ? "right" : "left";
-        label(g.name, x + (left ? -14 : 14), y);
-      }
+        // The name travels ahead of its star, clear of the trail, so it never jumps sides.
+        const n = names[i], ux = Math.sin(a), uy = -Math.cos(a), half = n.wide / 2;
+        place(n, Math.min(w - half - 12, Math.max(half + 12, x + ux * (half + 14))), y + uy * 20);
+      });
     }
 
-    // The pole star: the one thing that does not move.
-    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 72);
-    glow.addColorStop(0, "rgb(255 217 160 / .32)"); glow.addColorStop(1, "rgb(255 217 160 / 0)");
-    ctx.globalAlpha = 1; ctx.fillStyle = glow; ctx.fillRect(cx - 72, cy - 72, 144, 144);
-    const p = small ? 18 : 24, n = p * 0.2;
+    // The pole star: the one thing that does not turn.
+    const reach = 72 * (1 + near * 0.9);
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
+    glow.addColorStop(0, `rgb(255 217 160 / ${0.32 + near * 0.16})`); glow.addColorStop(1, "rgb(255 217 160 / 0)");
+    ctx.globalAlpha = 1; ctx.fillStyle = glow; ctx.fillRect(cx - reach, cy - reach, reach * 2, reach * 2);
+    const p = (small ? 18 : 24) * (1 + near * 0.35), n = p * 0.24;
     ctx.fillStyle = "#ffd9a0"; ctx.beginPath();
     for (let i = 0; i < 8; i++) {
-      const q = i % 2 ? n * 1.2 : p, t = (i * Math.PI) / 4;
+      const q = i % 2 ? n : p, t = (i * Math.PI) / 4;
       ctx.lineTo(cx + Math.sin(t) * q, cy - Math.cos(t) * q);
     }
     ctx.closePath(); ctx.fill();
-    if (hero) {
-      ctx.textAlign = "center"; ctx.font = `600 ${small ? 15 : 17}px Geist, "Segoe UI", sans-serif`;
-      ctx.fillStyle = "#ffd9a0";
-      label("Your project", cx, cy + p + 20);
-    }
+    if (!hero) return;
+    place(names.pole, cx, cy + p + 20);
+    ctx.fillStyle = "#0b1220"; ctx.fill(ridge);
 
-    if (hero) { // The ridge joins the sky to the page below.
-      ctx.fillStyle = "#0b1220"; ctx.beginPath(); ctx.moveTo(0, h);
-      for (let x = 0; x <= w + 8; x += 8) {
-        const u = x / 1280;
-        ctx.lineTo(x, h - 34 - 20 * Math.sin(u * 5.1 + 1.2) - 11 * Math.sin(u * 13.7) - 4 * Math.sin(u * 37 + 2) - 2 * Math.sin(u * 91));
-      }
-      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-    }
+    const gone = smooth(clamp((at - 0.08) / 0.34)), here = smooth(clamp((at - 0.58) / 0.3));
+    text.style.opacity = 1 - gone;
+    text.style.transform = `translateY(${-gone * 48}px)`;
+    text.style.pointerEvents = gone > 0.6 ? "none" : "";
+    arrive.style.opacity = here;
+    arrive.style.transform = `translateY(${(1 - here) * 24}px)`;
   }
+
+  // Wheels and touchpads scroll in steps. The sky glides after them and rests when it has caught up.
+  function tick(now) {
+    frame = 0;
+    if (!visible) { last = 0; return; }
+    const passed = last ? Math.min(64, now - last) : 16;
+    last = now;
+    const to = target();
+    at = at < 0 || still.matches ? to : at + (to - at) * (1 - Math.exp(-passed / 110));
+    if (Math.abs(to - at) < 0.0004) at = to;
+    if (hero && intro < 1) {
+      started ||= now;
+      intro = 1 - (1 - clamp((now - started) / 2800)) ** 3;
+    }
+    draw();
+    if (at !== to || intro < 1) ask(); else last = 0;
+  }
+  function ask() { frame ||= requestAnimationFrame(tick); }
 
   size();
-  let queued = false;
-  const ask = () => { if (!queued && visible) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; ask(); }).observe(canvas);
-  new ResizeObserver(() => { size(); draw(); }).observe(canvas);
-  if (!still.matches) addEventListener("scroll", ask, { passive: true });
-  document.fonts?.ready.then(() => { drawn = -1; ask(); });
-  if (hero && !still.matches) {
-    const start = performance.now();
-    (function step(now) {
-      intro = 1 - (1 - Math.min(1, Math.max(0, now - start) / 2800)) ** 3;
-      draw();
-      if (intro < 1) requestAnimationFrame(step);
-    })(start);
-  }
+  new ResizeObserver(() => { size(); if (at < 0) at = target(); draw(); ask(); }).observe(canvas);
+  addEventListener("scroll", ask, { passive: true });
+  document.fonts?.ready.then(() => { size(); ask(); });
+  // Keyboard users never land on a link that has faded out.
+  text?.addEventListener("focusin", () => { if (target() > 0.2) scrollTo({ top: 0 }); });
+  ask();
 }
 document.querySelectorAll(".sky").forEach(sky);
 
@@ -186,11 +269,19 @@ document.querySelectorAll('input[name="level"]').forEach((r) => {
 });
 
 // Copy
-const copy = document.getElementById("copy");
-copy.addEventListener("click", async () => {
-  const code = document.getElementById("cmd");
-  try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied"; }
-  catch { getSelection().selectAllChildren(code); copy.textContent = "Selected"; }
-  document.getElementById("copied").textContent = `Command ${copy.textContent.toLowerCase()}`;
-  setTimeout(() => (copy.textContent = "Copy"), 2000);
+document.querySelectorAll(".command").forEach((row) => {
+  const code = row.querySelector("code"), copy = row.querySelector("button");
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(code); copy.textContent = "Selected"; }
+    document.getElementById("copied").textContent = `Command ${copy.textContent.toLowerCase()}`;
+    setTimeout(() => (copy.textContent = "Copy"), 2000);
+  });
+});
+
+// Over a thermostat the wheel scrolls the page. Dragging and keys still turn the dial.
+document.querySelectorAll(".pair iframe").forEach((f) => {
+  const pass = () => f.contentWindow.addEventListener("wheel", (e) => e.stopImmediatePropagation(), { capture: true, passive: true });
+  f.addEventListener("load", pass);
+  if (f.contentDocument?.readyState === "complete") pass();
 });

@@ -1,184 +1,89 @@
 # Northstar
 
-**One skill that keeps every project, and every coding agent you use, working by the same current rules.**
+**Change the model or the tool. The next agent reads the same brief, plan and decisions, and carries on.**
 
 [![verify](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml/badge.svg)](https://github.com/ugurshelby/northstar/actions/workflows/verify.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/northstar.png" width="1280" height="640" alt="Long exposure of a night sky: trails named after coding agents circle a fixed pole star named Your project. Headline: Everything moves. Your project keeps its bearings.">
+[<img src="docs/northstar.png" width="1280" height="640" alt="Long exposure of a night sky: trails named after coding agents circle a fixed pole star named Your project. Headline: Everything moves. Your project keeps its bearings.">](https://ugurshelby.github.io/northstar/)
 
-Coding with AI agents means keeping up: a new model every few weeks, a new skill every day, and a fresh session that has forgotten yesterday's decisions. Northstar does the keeping up. Install it once in a project. It learns the project, gives your agent clear rules and a memory, and tells you when a newer version is worth taking.
+Northstar gives a project a memory and a few firm rules that every coding agent follows. It works with Claude Code, Codex, Cursor, Antigravity, Copilot and anything else that reads `AGENTS.md`. Free and open source. [See it on the website](https://ugurshelby.github.io/northstar/).
 
-Works with Claude Code, Codex, Cursor, Antigravity, Copilot and anything else that reads `AGENTS.md`. Free and open source.
+## What it looks like
 
-[Quick start](#quick-start) · [How it stays current](#how-it-stays-current) · [Evidence](#evidence) · [FAQ](#faq)
-
-## Why use it
-
-| Without it | With Northstar |
-|---|---|
-| Every new session starts from zero | The agent opens with your brief, plan and past decisions |
-| "Done" means the agent says so | "Done" comes with a check, a screenshot or a preview |
-| You guess which model suits which job | A [dated table](models/ROUTING.md) says where to start, and links the evidence |
-| Good lessons stay in the project that learned them | A lesson from one project can reach all of them |
-| You follow the news and rewrite your rules | You are told when an update exists, and nothing installs without your yes |
-| Agent files, tool credits and secrets slip into git | They stay on your machine, held back by local git hooks |
-
-You decide how much the agent does alone, from "check with me" to "run with it". Spending money, deleting data and going public always need you.
-
-## Evidence
-
-Northstar's first blind evaluation produced **49 outputs across seven models**. It covered writing, an interactive thermostat and a Formula 1 data service. Here are two thermostat outputs from the same written brief.
-
-| GPT-6.2 Astra | Claude Opus 5.5 |
-| --- | --- |
-| ![Light thermostat with a dark dial and orange temperature ticks](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-gpt-6.2-astra.png) | ![Dark thermostat with an illuminated orange dial](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-opus-5.5.png) |
-| Led blind judging for design and minimalism. | Led for physical feel and interaction, and for smoothness and mobile use. |
-
-[Thermostat test conditions](https://github.com/ugurshelby/northstar/blob/main/showcase/README.md) · [Evaluation method and findings](models/EVIDENCE.md#northstars-own-blind-comparison)
-
-## How it works
-
-```mermaid
-flowchart LR
-  A[You: goal and brief] --> B[Install: reads the code,<br/>asks a few plain questions]
-  B --> C[Rules, brief, phase,<br/>autonomy, security tier]
-  C --> D[Every session:<br/>plan, build, check]
-  D --> E[Report: result, proof,<br/>what needs you, next]
-  E --> A
-```
-
-1. **Install once.** The agent inventories the project, absorbs any older rule files, writes `AGENTS.md` with the project's real commands and structure, sets up local git hooks and ignore rules, and asks you a handful of questions in your language: what you are building, how independent it should be, how technical the conversation may get.
-2. **Operate every session.** The agent reads the brief and the plan, works in small verified steps, keeps docs and logs current, and cleans up after itself.
-3. **Stay current.** A new release is offered, not installed. After your yes, files you changed inside the Northstar copy are kept in a backup folder, and your own rule files are left to you and your agent.
-
-## How it stays current
-
-```mermaid
-flowchart LR
-  R[Weekly research<br/>models, tools, skills] --> C[Claims weighed<br/>by evidence]
-  P[Lessons from<br/>your projects] --> C
-  C --> T[Tagged release]
-  T --> A[Every project says so;<br/>you decide]
-  A --> P
-```
-
-- **Nothing installs itself.** At session start the project checks for a tagged release, about once a day, only in this repository. It says that one exists and waits for your yes.
-- **Your projects teach it.** When an agent finds something that would help elsewhere, it offers to share it. Names, paths, addresses and secrets are checked for before anything leaves the project, and it goes to a folder on your own machine.
-- **Your call.** Set `policies.updates` to `off` to stop the check, or `ask` to keep it, in the project's `state.json`.
-
-Skills that hand work to other models can read the same table from `~/.northstar/master/models/ROUTING.md`.
-
-## What a session feels like
-
-> **You:** Add a waitlist to the landing page.
+> **Monday, Claude Code:** The email text is written. Sending is not tested yet. Both are in the plan.
 >
-> **Agent:** Added to the brief as a must: "done when a visitor can join with their email and gets a confirmation." About half a day. Starting now.
+> **Tuesday, you, in Codex:** Carry on.
 >
-> …
->
-> **Agent:** The waitlist works on the preview. Proof: the preview link, and I joined with a test address and received the confirmation. Needs you: the email service's free plan covers us for now; I recommend staying on it until we have real traffic. Next: the pricing section.
+> **Codex:** The confirmation email works on the preview. I booked a seat with a test address and it arrived. Next is the waiting list.
 
-See [memory between sessions](rules/continuity.md), [what done means](rules/quality.md), [security](rules/security.md) and [skills](rules/skills.md) for the full rules.
+An example, not a recording. The second agent knows where to start because the first one left it in `.work/PLAN.md`.
 
-## Quick start
+## Install
 
-Needs **Node 18+** and **git**. (Installing third-party skills through the `npx skills` CLI needs Node 22.20+. Northstar's built-in `appshot` skill needs **Node 22+** and a Chromium-based browser: Chrome, Chromium or Edge.)
+Needs **Node 18+** and **git**.
 
-### Claude Code plugin
-
-Inside Claude Code (2.1.275 or later):
-
-```
-/plugin install northstar --marketplace ugurshelby/northstar
-```
-
-Then open your project and run `/northstar:install`. The plugin adds owner commands and a session-start check that spots missing hooks and new versions:
-
-| Command | What it does |
-|---|---|
-| `/northstar:install` | Set up Northstar in this project |
-| `/northstar:status` | Where the project stands, in plain words |
-| `/northstar:add <what you want>` | Put a feature in the brief and build it |
-| `/northstar:ship` | Go/no-go check, then release |
-| `/northstar:autonomy [level]` | Show or change how independently the agent works |
-| `/northstar:skills` | Propose skills that would help this project |
-| `/northstar:checkup` | Routine check and clean-up |
-| `/northstar:update` | Update this project's copy to the latest release |
-| `/northstar:share` | Offer something this project learned to Northstar |
-| `/northstar:appshot` | Create store, README, social and ad images from real product screenshots |
-| `/northstar:signature-ui` | Add tactile buttons, a lit column chart, sliding toggles, image archives, a soft lit background and progressive blur in the project's own style |
-
-On older Claude Code versions: `/plugin marketplace add ugurshelby/northstar`, then `/plugin install northstar@northstar`.
-
-### Any agent
+**Any agent:**
 
 ```bash
 npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project
 ```
 
-Or clone this repository and run:
+Then open the project in your agent and say **"install Northstar"**, in any language. It reads the project, asks a few plain questions and writes the rules. The same command upgrades an older install.
 
-```bash
-node scripts/cli.mjs init path/to/your-project
+**Claude Code plugin** (2.1.275 or later):
+
+```
+/plugin install northstar --marketplace ugurshelby/northstar
 ```
 
-The same command upgrades an older Northstar install. Then open the project in your coding agent and say **"install Northstar"**, in any language. The [setup page](rules/setup.md) describes what it does.
+Then open your project and run `/northstar:install`. Later, `/northstar:status` tells you where the project stands, `/northstar:add` puts a feature in the brief and builds it, and `/northstar:ship` checks before a release. [All commands](https://github.com/ugurshelby/northstar/tree/main/commands).
 
-After cloning an installed project on another machine, run `init` there again: the rules, hooks and project memory are local by design and do not come with the clone. Copy `AGENTS.md` and `.work/` over yourself if you want them there.
+On another machine, run `init` again after cloning: hooks and project memory are local and do not come with the clone. Copy `.work/` and `AGENTS.md` over yourself if you want them there.
 
-Check an installed project, or this repository itself:
+## What you get
 
-```bash
-node .agents/skills/northstar/scripts/cli.mjs verify
-node scripts/cli.mjs verify --skill
-```
+- **Memory.** The brief, the plan, past decisions and open questions live in `.work/`. Every session starts there. [Continuity](rules/continuity.md)
+- **Proof.** "Done" comes with a check, a screenshot or a preview. [Quality](rules/quality.md)
+- **Your limits.** You choose how much the agent does alone, from "check with me" to "run with it". Spending money, deleting user data and the first public launch always wait for you. [Setup](rules/setup.md)
+- **Clean commits.** Local git hooks hold back agent files, tool credits and common secret files such as `.env`. [Publishing](rules/publishing.md), [security](rules/security.md)
+- **The right model for the job.** A dated table says which model to try first, with its sources. [Routing table](models/ROUTING.md)
+
+## Every model is good at different work
+
+Two models got the same brief and the same reference picture:
+
+| GPT-6.3 Astra | GPT-6.2 Sol |
+| --- | --- |
+| ![Pale round thermostat with warm light around its edge](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-image-gpt-6.3-astra.png) | ![Cream thermostat with a tick ring, buttons and a thin orange rim](https://raw.githubusercontent.com/ugurshelby/northstar/main/showcase/assets/thermostat-image-gpt-6.2-sol.png) |
+| Our first pick for building a screen from a picture. The owner rated this the best result of the task. | Sixth of seven here, but first at writing a data service in the same test. |
+
+[Turn both dials on the website](https://ugurshelby.github.io/northstar/#models) · [Test conditions](https://github.com/ugurshelby/northstar/blob/main/showcase/README.md). One run each, and Astra's was not judged blind. This compares models, not the effect of Northstar.
 
 ## What it adds to a project
 
 ```
 your-project/
 ├─ AGENTS.md, CLAUDE.md, GEMINI.md      rules for every agent
-├─ .agents/skills/northstar/            the project's own copy and its state.json
-├─ .agents/skills/<project>-design/     the project's design language (UI projects)
-├─ .claude/agents/                      critic, a reviewer with fresh eyes
-└─ .work/                               brief, plan, decisions, open questions, quality, logs, security notes
+├─ .agents/skills/northstar/            the project's own copy and its settings
+├─ .claude/                             a reviewer with fresh eyes, session check
+└─ .work/                               brief, plan, decisions, open questions, security notes
 ```
 
-None of it is committed. Your repository keeps only your product.
+These files stay on your machine, out of git. One exception: a `.gitignore` or `AGENTS.md` your team already keeps in git stays there.
 
-## Repository map
+## Questions
 
-```
-SKILL.md        entry point: picks install, operate or update mode
-rules/          the rules, six pages: continuity, setup, quality, security, publishing, skills
-models/         which model for which job, with evidence, profiles and session rules
-templates/      files the install writes into a project
-skills/         first-party skills: design-foundations, signature-ui, appshot
-scripts/        cli.mjs: init, sync, propose, repair, verify
-showcase/       real outputs with their test conditions
-docs/           the project page
-commands/       Claude Code plugin owner commands
-hooks/          Claude Code plugin session-start check
-.claude-plugin/ plugin manifest and marketplace entry
-```
+**Will it change my code?** Installing touches rule files, ignore rules, hooks and local agent settings. It does not change your app's code, rewrite git history or push.
 
-## FAQ
+**Does it update itself?** No. About once a day, at session start, it asks this repository for a newer release and tells you. Nothing installs without your yes. Set `policies.updates` to `off` in the project's `state.json` to stop the check.
 
-**Does it work with my agent?** Anything that reads `AGENTS.md` works. Claude Code also gets subagents and skill links; Antigravity and Gemini get pointer files.
+**Does it send anything anywhere?** No. That check and the download are the only times the script goes online, and it has no dependencies.
 
-**Will it change my code?** Installing touches rule files, ignore rules and hooks only. It never changes application behavior, rewrites git history or pushes on its own.
-
-**Does it send anything anywhere?** No. The CLI has no dependencies. It goes online for one thing: asking this repository for a newer release and downloading it. Turn that off with `policies.updates: "off"`. Third-party skills are fetched only after you approve them, from the commit that was checked.
-
-**Can I use it on a half-built project?** That is the main case. Older rule files, runbooks and vendored libraries are absorbed into one system, and the leftovers are removed.
+**Can I use it on a half-built project?** Yes. Existing rule files are read first, and none is deleted without your yes.
 
 ## Contributing
 
-Ideas, skill suggestions and fixes are welcome: see [CONTRIBUTING.md](https://github.com/ugurshelby/northstar/blob/main/CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](https://github.com/ugurshelby/northstar/blob/main/SECURITY.md).
-
-How releases are researched, checked and published: [MAINTENANCE.md](https://github.com/ugurshelby/northstar/blob/main/MAINTENANCE.md).
-
-## License
+Ideas and fixes are welcome: [CONTRIBUTING.md](https://github.com/ugurshelby/northstar/blob/main/CONTRIBUTING.md). Report security issues as described in [SECURITY.md](https://github.com/ugurshelby/northstar/blob/main/SECURITY.md). How releases are researched and checked: [MAINTENANCE.md](https://github.com/ugurshelby/northstar/blob/main/MAINTENANCE.md).
 
 [MIT](LICENSE)

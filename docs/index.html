@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Northstar: one brief, plan and memory for every coding agent</title>
-<meta name="description" content="Northstar gives every coding agent the same brief, plan and memory, so switching tools doesn't mean starting over. Free and open source.">
+<meta name="description" content="Change the model or the tool. The next agent reads the same brief, plan and decisions, and carries on. Free and open source.">
 <meta name="theme-color" content="#0b1220">
 <meta property="og:title" content="Northstar">
 <meta property="og:description" content="Everything moves. Your project keeps its bearings.">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ugurshelby.github.io/northstar/">
 <meta property="og:image" content="https://ugurshelby.github.io/northstar/northstar.png">
@@ -25,14 +26,17 @@
 
 <main id="main">
   <section class="hero">
-    <canvas class="sky" data-sky="hero" aria-hidden="true"></canvas>
-    <div class="hero-text">
-      <h1><span>Everything moves.</span> <span>Your project keeps its bearings.</span></h1>
-      <p>Northstar gives every coding agent the same brief, plan and memory, so switching tools doesn't mean starting over.</p>
-      <div class="actions">
-        <a class="button" href="#install">Install Northstar</a>
-        <a class="quiet" href="#files">See what it writes</a>
+    <div class="stage">
+      <canvas class="sky" data-sky="hero" aria-hidden="true"></canvas>
+      <div class="hero-text">
+        <h1><span>Everything moves.</span> <span>Your project keeps its bearings.</span></h1>
+        <p>Change the model or the tool. The next agent reads the same brief, plan and decisions, and carries on.</p>
+        <div class="actions">
+          <a class="button" href="#install">Install Northstar</a>
+          <a class="quiet" href="#files">See what it writes</a>
+        </div>
       </div>
+      <p class="arrive">Whichever agent comes next, it starts from here.</p>
     </div>
   </section>
 
@@ -126,23 +130,41 @@
     </div>
   </section>
 
-  <section class="proof wrap">
-    <h2>It shows you that it works</h2>
-    <blockquote>
-      <p>The waitlist works on the preview. <em>I joined with a test address and received the confirmation.</em> Next is the pricing section.</p>
-    </blockquote>
-    <p class="note">An example in the reporting style Northstar asks for: the result first, then the check behind it.</p>
+  <section class="relay wrap">
+    <h2>Stopped in one tool, finished in another</h2>
+    <ol>
+      <li>
+        <h3>Monday, Claude Code</h3>
+        <p>"The email text is written. Sending is not tested yet. Both are in the plan."</p>
+      </li>
+      <li class="between">
+        <h3>PLAN.md</h3>
+        <p><strong>Next:</strong> the confirmation email. The text is written. Sending is not tested yet.</p>
+      </li>
+      <li>
+        <h3>Tuesday, Codex</h3>
+        <p class="you">You: "Carry on."</p>
+        <p>"The confirmation email works on the preview. <em>I booked a seat with a test address and it arrived.</em> Next is the waiting list."</p>
+      </li>
+    </ol>
+    <p class="note">An example, not a recording. Northstar asks agents to report this way: the result first, then the check behind it.</p>
   </section>
 
-  <section class="models">
+  <section class="models" id="models">
     <div class="wrap">
+      <h2>Same brief, same picture, different hands</h2>
+      <p class="lead">Every model is good at different work. Northstar knows which one to try first for which job. Both of these are the models' own code, so turn the dials.</p>
       <div class="pair">
-        <figure class="a"><img src="thermostat-opus.webp" width="900" height="620" loading="lazy" alt="Dark thermostat with a glowing orange dial"><figcaption><strong>Claude Opus 5.5</strong> led for physical feel and smooth use</figcaption></figure>
-        <figure class="b"><img src="thermostat-astra.webp" width="900" height="620" loading="lazy" alt="Light thermostat with a dark dial and orange temperature ticks"><figcaption><strong>GPT-6.2 Astra</strong> led for design and minimalism</figcaption></figure>
+        <figure>
+          <iframe src="thermostat/gpt-6.3-astra.html" title="Working thermostat made by GPT-6.3 Astra" loading="lazy" scrolling="no"></iframe>
+          <figcaption><strong>GPT-6.3 Astra</strong> Our first pick for building a screen from a picture. The owner rated this the best result of the task.</figcaption>
+        </figure>
+        <figure>
+          <iframe src="thermostat/gpt-6.2-sol.html" title="Working thermostat made by GPT-6.2 Sol" loading="lazy" scrolling="no"></iframe>
+          <figcaption><strong>GPT-6.2 Sol</strong> Sixth of seven here. In the same test it came first at writing a data service, so that is the kind of work to give it.</figcaption>
+        </figure>
       </div>
-      <h2>Same brief, two models, two strengths</h2>
-      <p class="lead">Northstar carries a dated table of which model to try first for each kind of job. These two thermostats come from our blind test of seven models in November 2026.</p>
-      <p class="note">The test compares models. It does not measure the effect of Northstar. <a href="https://github.com/ugurshelby/northstar/blob/main/showcase/README.md">Test conditions</a> and <a href="https://github.com/ugurshelby/northstar/blob/main/models/ROUTING.md">the current table</a>.</p>
+      <p class="note">One run each. Sol was judged blind in November 2026. Astra 6.3 came out later, ran the same brief in December and was not judged blind. The labels are Turkish, like the brief. This compares models, not the effect of Northstar. <a href="https://github.com/ugurshelby/northstar/blob/main/showcase/README.md">Test conditions</a> and <a href="https://github.com/ugurshelby/northstar/blob/main/models/ROUTING.md">the current table</a>.</p>
     </div>
   </section>
 
@@ -150,10 +172,16 @@
     <canvas class="sky" data-sky="install" aria-hidden="true"></canvas>
     <div class="install-text">
       <h2>Give your project a fixed point</h2>
-      <p class="lead">Run this with your project's path. Then open the project in your agent and say <strong>"install Northstar"</strong>.</p>
+      <p class="lead">Run one of these, then open the project in your agent and say <strong>"install Northstar"</strong>.</p>
+      <h3>Any agent, with your project's path</h3>
       <div class="command">
-        <code id="cmd" tabindex="0">npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project</code>
-        <button class="button" type="button" id="copy">Copy</button>
+        <code tabindex="0">npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project</code>
+        <button class="button" type="button">Copy</button>
+      </div>
+      <h3>Inside Claude Code, as a plugin</h3>
+      <div class="command">
+        <code tabindex="0">/plugin install northstar --marketplace ugurshelby/northstar</code>
+        <button class="button" type="button">Copy</button>
       </div>
       <p class="sr" id="copied" role="status"></p>
       <ul class="facts">
