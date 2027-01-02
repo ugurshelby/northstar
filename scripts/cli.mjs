@@ -54,14 +54,19 @@ const step = (text) => console.log(`  - ${text}`);
 const exists = (p) => fs.existsSync(p);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 
-function git(cwd, args, { quiet = true } = {}) {
+function git(cwd, args, { quiet = true, input } = {}) {
   try {
     return execFileSync("git", ["-C", cwd, ...args], {
       encoding: "utf8",
       maxBuffer: 1 << 28, // the file list of a large repository passes the default of 1 MB
-      stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"],
+      input,
+      stdio: [input ? "pipe" : "ignore", "pipe", quiet ? "ignore" : "inherit"],
     }).trim();
-  } catch {
+  } catch (error) {
+    if (args[0] === "check-ignore") {
+      if (error.status === 1) return args.includes("--stdin") ? "" : null;
+      throw new Error("git check-ignore failed; ignore rules were not changed");
+    }
     return null;
   }
 }
@@ -80,17 +85,22 @@ function readLines(file) {
 }
 
 function copyIfMissing(from, to) {
-  if (exists(to)) return false;
+  if (exists(to) || isLink(to)) return false;
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.copyFileSync(from, to);
   return true;
 }
 
-// Replaces the lines between two markers, or appends the block when absent.
-function setMarkerBlock(file, block, begin, end) {
-  let lines = removeMarkerBlock(readLines(file), begin, end);
-  if (lines.length && lines[lines.length - 1] !== "") lines.push("");
-  writeLf(file, [...lines, ...block]);
+// Replace ignore rules in one rename so readers always see a complete set.
+function writeIgnore(file, lines) {
+  const temp = `${file}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(temp, lines.join("\n").replace(/\n+$/, "") + "\n", { flag: "wx" });
+  try {
+    fs.renameSync(temp, file);
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
 }
 
 function removeMarkerBlock(lines, begin, end) {
@@ -132,7 +142,7 @@ function resolveProject(arg) {
   if (!exists(project)) throw new Error(`project folder not found: ${project}`);
   const top = git(project, ["rev-parse", "--show-toplevel"]);
   if (top) project = path.resolve(top);
-  return { project, isRepo: Boolean(top) };
+  return { project: realOrEmpty(project) || project, isRepo: Boolean(top) };
 }
 
 const versionOf = (dir) => {
@@ -219,6 +229,7 @@ function refuseLinks(root, files) {
     let at = root;
     for (const part of ["", ...f.split("/")]) {
       at = path.join(at, part);
+      if (at !== path.join(root, f) && exists(at) && !isLink(at) && !fs.lstatSync(at).isDirectory()) throw new Error(`${at} is not a folder`);
       if (isLink(at)) throw new Error(`${at} is a link; nothing was changed. Replace it with a real folder or file, then try again`);
     }
   }
@@ -226,23 +237,30 @@ function refuseLinks(root, files) {
 
 // An interrupted write leaves the old file in place.
 function writeJson(file, value, indent = 2) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, JSON.stringify(value, null, indent) + "\n", "utf8");
+  fs.writeFileSync(temp, JSON.stringify(value, null, indent) + "\n", { flag: "wx" });
   fs.renameSync(temp, file);
 }
 
 const HOOKS = ["commit-msg", "pre-commit"];
 
+// Git reads hooks, config and info/ from the shared folder, also in a worktree.
+const sharedGitDir = (project) => path.resolve(project, git(project, ["rev-parse", "--git-common-dir"]));
+
 // Where this repository's hooks live. "outside": a hook manager or a folder shared with other projects.
 function hookPlace(project) {
-  const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+  const gitDir = sharedGitDir(project);
   const hooksPath = git(project, ["config", "--get", "core.hooksPath"]);
   const dir = hooksPath ? path.resolve(project, hooksPath) : path.join(gitDir, "hooks");
   return { dir, outside: !(path.resolve(dir) + path.sep).startsWith(path.resolve(gitDir) + path.sep) };
 }
 
 // "missing", "ours" or "theirs"
+const linkedFile = (file) => isLink(file) || (exists(file) && fs.statSync(file).nlink > 1);
+
 function hookOwner(file) {
+  if (linkedFile(file)) return "theirs";
   if (!exists(file)) return "missing";
   return /^# (northstar|project-os) (commit-msg|pre-commit):/m.test(fs.readFileSync(file, "utf8")) ? "ours" : "theirs";
 }
@@ -254,7 +272,229 @@ function copyRelease(target) {
   }
 }
 
-function install(project, isRepo, { repair = false, untrack = false } = {}) {
+function backupRoot(project, isRepo, policies) {
+  if (policies?.work !== "none") return path.join(project, ".work", "northstar-backup");
+  if (isRepo) return path.join(git(project, ["rev-parse", "--absolute-git-dir"]), "northstar-backup");
+  return path.join(HOME, "backup", path.basename(project));
+}
+
+function layout(work) {
+  const files = {
+    "AGENTS.md": "AGENTS.md",
+    "CLAUDE.md": "CLAUDE.md",
+    "GEMINI.md": "GEMINI.md",
+    [`agents/rules/00-${NAME}.md`]: `.agents/rules/00-${NAME}.md`,
+    "claude/agents/critic.md": ".claude/agents/critic.md",
+    "claude/settings.json": ".claude/settings.json",
+  };
+  if (work !== "none") {
+    for (const f of relFiles(path.join(TEMPLATES, "work"))) files[`work/${f}`] = `.work/${f}`;
+  }
+  return files;
+}
+
+// Check the whole write set, including files that repair touches after an upgrade.
+function destinations(project, isRepo, policies, target, version) {
+  const paths = [...releaseFiles(), ...OWN_FILES].map((f) => path.join(target, f));
+  const dirs = [path.join(project, ".claude", "skills")];
+  if (policies?.work !== "none") dirs.push(...["reports", "scratch"].map((d) => path.join(project, ".work", d)));
+  const roots = new Set([project]);
+  const keep = new Set();
+  for (const f of Object.values(layout(policies?.work))) {
+    const file = path.join(project, f);
+    paths.push(file);
+    if ((f.startsWith(".claude/") || !f.includes("/")) && linkedFile(file)) {
+      keep.add(file);
+      step(`keep linked ${f}`);
+    }
+  }
+  if (isRepo) {
+    const dir = sharedGitDir(project);
+    roots.add(dir);
+    const ignore = path.join(project, ".gitignore");
+    if (filesInGit(project).includes(".gitignore") || keepsGitignore({ policies })) {
+      keep.add(ignore);
+      step("keep tracked .gitignore; put missing rules in .git/info/exclude");
+    }
+    paths.push(ignore, path.join(dir, "config"), ...["exclude", "commit-banned"].map((f) => path.join(dir, "info", f)));
+    const place = hookPlace(project);
+    if (!place.outside) for (const h of HOOKS) {
+      const file = path.join(place.dir, h);
+      paths.push(file);
+      if (linkedFile(file)) {
+        keep.add(file);
+        step(`keep custom hook ${file}`);
+      }
+    }
+  }
+  const backup = backupRoot(project, isRepo, policies);
+  const backups = [version, "hooks", "install"].map((d) => path.join(backup, d));
+  const folders = new Set([...dirs, ...backups]);
+  if (!isRepo && policies?.work === "none") roots.add(path.resolve(HOME));
+  const checked = new Set();
+  for (const file of [...paths, ...folders]) {
+    if (keep.has(file)) continue;
+    // The shared parents of hundreds of release files only need checking once.
+    for (let dir = file; !checked.has(dir); dir = path.dirname(dir)) {
+      checked.add(dir);
+      if (isLink(dir)) throw new Error(`${dir} is a link; nothing was changed`);
+      if (roots.has(path.resolve(dir))) break;
+      if (dir !== file && exists(dir) && !fs.statSync(dir).isDirectory()) throw new Error(`${dir} is not a folder`);
+    }
+    if (!exists(file)) continue;
+    const info = fs.statSync(file);
+    if (folders.has(file) ? !info.isDirectory() : !info.isFile() || info.nlink > 1) throw new Error(`unexpected file type: ${file}`);
+  }
+  for (const dir of backups) {
+    if (exists(dir) && walkLinks(dir)) throw new Error(`${dir} contains a link; nothing was changed`);
+  }
+  return paths.filter((file) => !keep.has(file));
+}
+
+function walkLinks(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).some((entry) =>
+    entry.isSymbolicLink() || (entry.isDirectory() && walkLinks(path.join(dir, entry.name))));
+}
+
+const digest = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const fingerprint = (file) => isLink(file) ? `link:${fs.readlinkSync(file)}` : exists(file) ? digest(file) : null;
+
+function firstInstall(project, isRepo, policies, paths, apply) {
+  const root = backupRoot(project, isRepo, policies);
+  const link = path.join(project, ".claude", "skills", NAME);
+  const entries = [];
+  const gitRoot = isRepo && sharedGitDir(project);
+  const copy = path.join(".agents", "skills", NAME) + path.sep;
+  if (!apply) step(`.agents/skills/${NAME}/ (${releaseFiles().length} files)`);
+  for (const file of [...paths, link]) {
+    if (HOOKS.includes(path.basename(file)) && hookOwner(file) === "theirs") {
+      step(`keep custom hook ${file}`);
+      continue;
+    }
+    if (file === link && (exists(link) || isLink(link))) continue;
+    const before = fingerprint(file);
+    const inGit = gitRoot && file.startsWith(gitRoot + path.sep);
+    const rel = path.relative(inGit ? gitRoot : project, file);
+    if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) throw new Error(`outside the project: ${file}`);
+    if (before && !inGit && !rel.startsWith(copy) &&
+        ![".gitignore", path.join(".claude", "settings.json")].includes(rel)) continue;
+    entries.push({ rel, before, ...(inGit ? { root: "git" } : {}) });
+  }
+  const dir = path.join(root, "install", crypto.randomUUID());
+  for (const { rel, before, root } of entries) {
+    const inGit = root === "git";
+    if (!apply && !rel.startsWith(copy)) {
+      const name = inGit ? path.join(".git", rel) : rel;
+      step(`${before ? "back up and update if needed" : "create"} ${name}`);
+    }
+    if (apply && before) keepAside(inGit ? gitRoot : project, rel, inGit ? path.join(dir, ".git") : dir);
+  }
+  if (!apply) return;
+  install(project, isRepo, { policies });
+  for (const entry of entries) entry.after = fingerprint(path.join(entry.root === "git" ? gitRoot : project, entry.rel));
+  writeJson(path.join(dir, "undo.json"), { project, entries: entries.filter((e) => e.before !== e.after) });
+}
+
+function undo(project, isRepo, apply) {
+  const roots = ["local", "none"].map((work) => backupRoot(project, isRepo, { work }));
+  const records = [];
+  for (const root of roots) {
+    const dir = path.join(root, "install");
+    if (!exists(dir)) continue;
+    refuseLinks(path.dirname(root), [path.basename(root) + "/install"]);
+    for (const name of fs.readdirSync(dir)) {
+      if (!/^[0-9a-f-]{36}$/.test(name)) continue;
+      refuseLinks(dir, [`${name}/undo.json`]);
+      const file = path.join(dir, name, "undo.json");
+      if (exists(file) && readJson(file).project === project) records.push(file);
+    }
+  }
+  const record = records.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+  if (!record) throw new Error("no first install to undo");
+  const changes = [];
+  const tracked = isRepo ? filesInGit(project) : [];
+  const gitRoot = isRepo && sharedGitDir(project);
+  for (const { rel, before, after, root } of readJson(record).entries) {
+    const base = root === "git" ? gitRoot : project;
+    if (!base || (root && root !== "git")) throw new Error("invalid undo root");
+    if (rel === ".gitignore" && tracked.includes(rel)) {
+      step("keep tracked .gitignore");
+      continue;
+    }
+    const file = path.resolve(base, rel);
+    const backupRel = root === "git" ? path.join(".git", rel) : rel;
+    const saved = path.resolve(path.dirname(record), backupRel);
+    if (!file.startsWith(base + path.sep) || !saved.startsWith(path.dirname(record) + path.sep)) throw new Error("invalid undo path");
+    const link = !root && rel === path.join(".claude", "skills", NAME);
+    refuseLinks(base, [path.relative(base, path.dirname(file)).split(path.sep).join("/")]);
+    if (isLink(file) && !link) {
+      step(`keep edited ${rel} (link)`);
+      continue;
+    }
+    if (!isLink(file) && exists(file) && !fs.statSync(file).isFile()) {
+      step(`keep edited ${rel}`);
+      continue;
+    }
+    if (fingerprint(file) !== after || (!isLink(file) && exists(file) && fs.statSync(file).nlink > 1)) {
+      step(`keep edited ${rel}`);
+      continue;
+    }
+    if (before) {
+      refuseLinks(path.dirname(record), [backupRel.split(path.sep).join("/")]);
+      if (digest(saved) !== before) throw new Error(`backup changed: ${rel}`);
+    }
+    step(`${before ? "restore" : "remove"} ${rel}`);
+    changes.push(() => before ? fs.copyFileSync(saved, file) : fs.unlinkSync(file));
+  }
+  if (!apply) return step(`apply with: northstar undo "${project}" --yes`);
+  const done = path.join(path.dirname(record), "undone.json");
+  if (exists(done) || isLink(done)) throw new Error("undo record already closed");
+  for (const change of changes) change();
+  fs.renameSync(record, done);
+}
+
+function init(project, isRepo, flags) {
+  const target = path.join(project, ".agents", "skills", NAME);
+  const legacy = path.join(project, ".agents", "skills", LEGACY);
+  const source = exists(target) ? target : exists(legacy) ? legacy : target;
+  refuseLinks(project, [`.agents/skills/${NAME}`, `.agents/skills/${LEGACY}`, ".claude/skills", ".agents/rules"]);
+  refuseLinks(source, ["state.json"]);
+  const file = path.join(source, "state.json");
+  const state = exists(file) ? readJson(file) : null;
+  const policies = { work: "local", docs: "", ...state?.policies };
+  if (flags.has("--no-work")) policies.work = "none";
+  for (const flag of flags) {
+    if (!flag.startsWith("--docs")) continue;
+    if (!/^--docs=(git|local)$/.test(flag)) throw new Error("use --docs=local or --docs=git");
+    policies.docs = flag.slice(7);
+  }
+  const version = state ? (isVersion(state.version) ? state.version : "0.0.0") : "unknown";
+  const paths = destinations(project, isRepo, policies, source, version);
+  const apply = !flags.has("--plan") && (state || flags.has("--yes"));
+  if (state && isRepo) filesInGit(project);
+  if (!apply) {
+    console.log(`Install plan for ${project} (work: ${policies.work}, docs: ${policies.docs || "undecided"})`);
+    if (isRepo) {
+      step("merge ignore rules in .git/info/exclude, preserve tracked .gitignore and custom hooks");
+      if (policies.docs === "local") step(filesInGit(project).some((f) => f.startsWith("docs/")) ?
+        "docs/ has tracked files; keep it visible" : "add /docs/ to the local exclude block");
+    }
+    if (!linkedFile(path.join(project, ".claude", "settings.json"))) step("add session-start sync to .claude/settings.json if missing");
+    if (state) step(`update ${source} from ${state.version} to ${versionOf(SKILL_ROOT)}, backing up local edits`);
+    else firstInstall(project, isRepo, policies, paths, false);
+    const options = [...flags].filter((f) => f !== "--plan" && f !== "--yes").join(" ");
+    return console.log(`northstar init "${project}" ${options ? options + " " : ""}--yes`);
+  }
+  if (!state) return firstInstall(project, isRepo, policies, paths, true);
+  if (flags.has("--no-work") || [...flags].some((f) => f.startsWith("--docs="))) {
+    state.policies = policies;
+    writeJson(file, state);
+    install(project, isRepo, { repair: true });
+  }
+  install(project, isRepo);
+}
+
+function install(project, isRepo, { repair = false, untrack = false, policies = {} } = {}) {
   const target = path.join(project, ".agents", "skills", NAME);
   const inTarget = realOrEmpty(SKILL_ROOT) === realOrEmpty(target);
   const owner = loadOwner();
@@ -270,11 +510,11 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     }
     refuseLinks(target, releaseFiles());
     // Without state.json nobody knows whose files these are, so keep every one that would be replaced.
-    const backup = path.join(project, ".work", "northstar-backup", "unknown");
+    const backup = path.join(backupRoot(project, isRepo, policies), "unknown");
     const differs = releaseFiles().filter((f) => exists(path.join(target, f)) && hashFile(path.join(target, f)) !== hashFile(path.join(SKILL_ROOT, f)));
-    refuseLinks(project, differs.map((f) => `.work/northstar-backup/unknown/${f}`));
+
     for (const f of differs) keepAside(target, f, backup);
-    if (differs.length) step(`${differs.length} files that were already there kept in .work/northstar-backup/unknown/`);
+    if (differs.length) step(`${differs.length} files that were already there kept in ${backup}`);
     copyRelease(target);
     writeManifest(target);
     step(`copied the skill to .agents/skills/${NAME}`);
@@ -290,23 +530,12 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   // 2. Kitchen layout: create what is missing, never overwrite.
   if (!repair) {
     const created = [];
-    const map = {
-      "AGENTS.md": "AGENTS.md",
-      "CLAUDE.md": "CLAUDE.md",
-      "GEMINI.md": "GEMINI.md",
-      [`agents/rules/00-${NAME}.md`]: `.agents/rules/00-${NAME}.md`,
-      "claude/agents/critic.md": ".claude/agents/critic.md",
-      "claude/settings.json": ".claude/settings.json",
-    };
-    for (const [from, to] of Object.entries(map)) {
+    for (const [from, to] of Object.entries(layout(policies.work))) {
       if (copyIfMissing(path.join(TEMPLATES, from), path.join(project, to))) created.push(to);
     }
-    const work = path.join(TEMPLATES, "work");
-    for (const file of walk(work)) {
-      const rel = path.relative(work, file).split(path.sep).join("/");
-      if (copyIfMissing(file, path.join(project, ".work", rel))) created.push(`.work/${rel}`);
+    if (policies.work !== "none") {
+      for (const dir of ["reports", "scratch"]) fs.mkdirSync(path.join(project, ".work", dir), { recursive: true });
     }
-    for (const dir of ["reports", "scratch"]) fs.mkdirSync(path.join(project, ".work", dir), { recursive: true });
     step(`created: ${created.length ? created.join(", ") : "nothing new (existing files kept)"}`);
   }
 
@@ -314,6 +543,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   const statePath = path.join(target, "state.json");
   if (!exists(statePath) && !repair) {
     const state = readJson(path.join(TEMPLATES, "state.json"));
+    Object.assign(state.policies, policies);
     state.skill = NAME;
     state.version = fs.readFileSync(path.join(SKILL_ROOT, "VERSION"), "utf8").trim();
     state.installed = state.updated = new Date().toISOString().slice(0, 10);
@@ -333,36 +563,70 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
     step("seeded state.json (the agent completes it during install)");
   }
   const state = exists(statePath) ? readJson(statePath) : null;
+  const backups = backupRoot(project, isRepo, state?.policies);
 
   if (isRepo) {
-    // 4. Ignore rules: .gitignore lists itself unless the project keeps it in git; kitchen patterns go to .git/info/exclude.
+    const tracked = filesInGit(project);
     const gi = path.join(project, ".gitignore");
-    // A project that hides .env.example has a reason; it is never opened again.
-    const hidesExample =
-      git(project, ["check-ignore", "-q", "--no-index", ".env.example"]) !== null ||
-      readLines(gi).some((l) => /^[^#!].*\.env\.example\s*$/.test(l)); // in a subfolder
-    if (!exists(gi)) {
-      writeLf(gi, readLines(path.join(TEMPLATES, "git", "gitignore")).filter((l) => !(hidesExample && l.trim() === "!.env.example")));
+    const gitDir = sharedGitDir(project);
+    const exclude = path.join(gitDir, "info", "exclude");
+    const block = readLines(path.join(TEMPLATES, "git", "info-exclude")).filter(Boolean);
+    if (state?.policies?.docs === "local") {
+      if (tracked.some((f) => f.startsWith("docs/"))) step("docs/ has tracked files; not adding /docs/ to exclude");
+      else block.splice(-1, 0, "/docs/");
+    }
+
+    const defaults = readLines(path.join(TEMPLATES, "git", "gitignore"));
+    const names = [".env.example", ...defaults, ...block].filter((l) => l && !/^[#!]/.test(l));
+    const probes = new Map(names.map((key) => [key.replace(/^\//, "").replace(/\/$/, "/x"), key]));
+    const result = git(project, ["check-ignore", "--verbose", "--no-index", "-z", "--stdin"], { input: [...probes.keys()].join("\0") + "\0" });
+    const previous = readLines(exclude);
+    const managed = new Set();
+    for (const [begin, end] of [[EXCLUDE_BEGIN, EXCLUDE_END], [`# >>> ${LEGACY}`, `# <<< ${LEGACY}`]]) {
+      const start = previous.findIndex((l) => l.startsWith(begin));
+      const stop = previous.findIndex((l, i) => i > start && l.startsWith(end));
+      if (start >= 0 && stop > start) for (let i = start; i <= stop; i++) managed.add(i + 1);
+    }
+    const unmanaged = previous.filter((_, i) => !managed.has(i + 1));
+    const ignored = new Set();
+    // Verbose output gives the winning source, line, pattern and probe, including negations.
+    const fields = result.split("\0");
+    for (let i = 0; i + 3 < fields.length; i += 4) {
+      const [source, line, pattern, probe] = fields.slice(i, i + 4);
+      if (pattern.startsWith("!")) continue;
+      if (path.resolve(project, source) === path.resolve(exclude) && managed.has(Number(line))) continue;
+      ignored.add(probes.get(probe));
+    }
+    const locked = tracked.includes(".gitignore") || keepsGitignore(state);
+    const before = linkedFile(gi) ? [] : readLines(gi);
+    // Our own later rule can win the probe, so the project's lines in the exclude file are read as well.
+    const hidden = (lines) => lines.some((l) => /^(?![#!]).*\.env\.example\s*$/.test(l));
+    const hidesExample = ignored.has(".env.example") || hidden(before) || hidden(unmanaged) ||
+      (unmanaged.some((l) => /^\/?\.env\.?\*\s*$/.test(l)) && !unmanaged.some((l) => l.trim() === "!.env.example"));
+    for (let i = block.length - 2; i > 0; i--) {
+      const key = block[i];
+      if (ignored.has(key)) block.splice(i, 1);
+    }
+    const missing = [".env", ".env.*"].filter((name) => !ignored.has(name));
+    const self = !locked && !ignored.has(".gitignore");
+    if (!locked && !exists(gi)) {
+      const lines = defaults.filter((l) => {
+        if (l === "!.env.example") return !hidesExample && missing.includes(".env.*");
+        return !l || /^[#!]/.test(l) || !ignored.has(l);
+      });
+      writeIgnore(gi, lines);
       step("wrote .gitignore from the template");
     } else {
-      const before = readLines(gi);
-      let lines = [...before];
-      if (!keepsGitignore(state) && !lines.some((l) => [".gitignore", "/.gitignore"].includes(l.trim()))) {
-        lines = [".gitignore", ...lines];
-        step(".gitignore now lists itself");
-      }
-      const missing = [".env", ".env.*"].filter((must) => !lines.includes(must));
-      for (const must of missing) step(`added ${must} to .gitignore`);
+      let lines = self ? [".gitignore", ...before] : [...before];
       lines.push(...missing);
-      // A negation only works after the pattern it negates, so keep it last.
-      if (missing.length && !hidesExample) lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
-      if (lines.join("\n") !== before.join("\n")) writeLf(gi, lines);
+      if (missing.includes(".env.*") && !hidesExample) lines = [...lines.filter((l) => l.trim() !== "!.env.example"), "!.env.example"];
+      if (locked) {
+        block.splice(-1, 0, ...missing);
+        if (missing.includes(".env.*") && !hidesExample) block.splice(-1, 0, "!.env.example");
+      } else if (lines.join("\n") !== before.join("\n")) writeIgnore(gi, lines);
     }
-    const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
-    const exclude = path.join(gitDir, "info", "exclude");
-    writeLf(exclude, removeMarkerBlock(readLines(exclude), `# >>> ${LEGACY}`, `# <<< ${LEGACY}`));
-    const block = readLines(path.join(TEMPLATES, "git", "info-exclude")).filter((l) => l !== "");
-    setMarkerBlock(exclude, block, EXCLUDE_BEGIN, EXCLUDE_END);
+    if (unmanaged.length && unmanaged.at(-1) !== "") unmanaged.push("");
+    writeIgnore(exclude, [...unmanaged, ...block]);
     step("kitchen patterns written to .git/info/exclude");
 
     // 5. Local hooks and the banned-terms list.
@@ -379,8 +643,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
           continue;
         }
         if (exists(dest) && hashFile(dest) !== hashFile(template)) {
-          refuseLinks(project, [`.work/northstar-backup/hooks/${hook}`]);
-          keepAside(place.dir, hook, path.join(project, ".work", "northstar-backup", "hooks"));
+          keepAside(place.dir, hook, path.join(backups, "hooks"));
         }
         writeLf(dest, readLines(template));
         if (!IS_WIN) fs.chmodSync(dest, 0o755);
@@ -423,7 +686,7 @@ function install(project, isRepo, { repair = false, untrack = false } = {}) {
   // 8. Skill links for Claude Code.
   linkSkills(project);
   addSessionHook(project);
-  console.log(repair ? "done." : "done. Next: rules/setup.md, Install, from step 3.");
+  console.log(repair ? "done." : "done. Next: rules/setup.md, Install, from \"Fill AGENTS.md\" in step 5.");
 }
 
 const SESSION_HOOK = `node "$CLAUDE_PROJECT_DIR/.agents/skills/${NAME}/scripts/cli.mjs" sync --quiet`;
@@ -435,8 +698,8 @@ function hasSessionHook(project) {
 
 // Claude Code runs the sync at session start; other tools follow the line in AGENTS.md.
 function addSessionHook(project) {
-  if (hasSessionHook(project)) return;
   const file = path.join(project, ".claude", "settings.json");
+  if (linkedFile(file) || hasSessionHook(project)) return;
   let settings = {};
   if (exists(file)) {
     try {
@@ -445,6 +708,12 @@ function addSessionHook(project) {
       step(".claude/settings.json is not valid JSON: session-start sync not added");
       return;
     }
+  }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings) ||
+      (settings.hooks != null && (typeof settings.hooks !== "object" || Array.isArray(settings.hooks))) ||
+      (settings.hooks?.SessionStart != null && !Array.isArray(settings.hooks.SessionStart))) {
+    step(".claude/settings.json has a custom hook layout: session-start sync not added");
+    return;
   }
   settings.hooks ??= {};
   settings.hooks.SessionStart ??= [];
@@ -486,9 +755,9 @@ function verifySkill(check) {
   check(skill.includes(`${NAME} v${version}`), `SKILL.md marker matches VERSION ${version}`);
   check(readJson(path.join(SKILL_ROOT, "package.json")).version === version, `package.json version matches VERSION ${version}`);
 
-  const roots = ["rules", "models", "templates", "scripts", "skills", "showcase"];
+  const roots = ["rules", "models", "templates", "scripts", "showcase"];
   const masterEntries = new Set([
-    ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks", "skills", "showcase", "README.md",
+    ...COPY_ENTRIES, ".claude-plugin", ".github", "commands", "hooks", "showcase", "README.md",
     "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "MAINTENANCE.md",
   ]);
   const skipDir = (p) => /[\\/](\.work|\.git|node_modules)$/.test(p);
@@ -500,8 +769,6 @@ function verifySkill(check) {
     const text = fs.readFileSync(file, "utf8");
     const rel = path.relative(SKILL_ROOT, file).split(path.sep).join("/");
     const dir = path.dirname(file);
-    const skillMatch = rel.match(/^skills\/([^/]+)\//);
-    const skillDir = skillMatch ? path.join(SKILL_ROOT, "skills", skillMatch[1]) : null;
     for (const m of text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
       const t = m[1];
       if (/^(https?:|mailto:)/.test(t) || t.includes("<")) continue;
@@ -510,9 +777,7 @@ function verifySkill(check) {
     for (const m of text.matchAll(backticked)) {
       const p = m[2].replace(/[),.;:]+$/, "");
       if (/[<*]/.test(p)) continue;
-      const found = skillDir && !m[1]
-        ? exists(path.join(skillDir, p)) || exists(path.join(SKILL_ROOT, p))
-        : exists(path.join(SKILL_ROOT, p));
+      const found = exists(path.join(SKILL_ROOT, p));
       check(found, `${rel} -> path ${p}`);
     }
     for (const m of text.matchAll(/`(\.\.\/[^`\s]+\.md)`/g)) {
@@ -542,20 +807,8 @@ function verifySkill(check) {
     const text = fs.readFileSync(path.join(SKILL_ROOT, "commands", name), "utf8");
     check(/^---\r?\ndescription: \S/.test(text), `commands/${name} has a description`);
   }
-  const skillsDir = path.join(SKILL_ROOT, "skills");
-  const inventory = fs.readFileSync(path.join(SKILL_ROOT, "rules", "skills.md"), "utf8");
-  if (exists(skillsDir)) {
-    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const subSkill = path.join(skillsDir, entry.name, "SKILL.md");
-      check(exists(subSkill), `skills/${entry.name}/SKILL.md present`);
-      check(inventory.includes(`\`${entry.name}\``), `rules/skills.md lists the first-party skill ${entry.name}`);
-      if (exists(subSkill)) {
-        const text = fs.readFileSync(subSkill, "utf8").replace(/\r/g, "");
-        check(new RegExp(`^---\\s*\\nname:\\s*${entry.name}\\s*\\ndescription:\\s*\\S`).test(text), `skills/${entry.name}/SKILL.md frontmatter (name, description)`);
-      }
-    }
-  }
+  const global = path.join(TEMPLATES, "global.md");
+  check(exists(global) && fs.readFileSync(global, "utf8").trim().split(/\s+/).length <= 220, "templates/global.md within 220 words");
   verifyLimits(check);
   // In the master's own repository, checked source files must be tracked or addable
   // (the kitchen exclude block matches AGENTS.md at any depth, templates included).
@@ -618,7 +871,7 @@ function verifyProject(project, isRepo, check) {
   check(exists(path.join(project, "AGENTS.md")), "AGENTS.md present");
   const claude = path.join(project, "CLAUDE.md");
   check(exists(claude) && /^@AGENTS\.md\s*$/m.test(fs.readFileSync(claude, "utf8")), "CLAUDE.md imports @AGENTS.md");
-  for (const f of [".work/PLAN.md", ".work/BRIEF.md", ".work/security/PROFILE.md"]) {
+  if (state?.policies?.work !== "none") for (const f of [".work/PLAN.md", ".work/BRIEF.md", ".work/security/PROFILE.md"]) {
     check(exists(path.join(project, f)), `${f} present`);
   }
   for (const f of ["AGENTS.md", "CLAUDE.md"]) {
@@ -640,10 +893,10 @@ function verifyProject(project, isRepo, check) {
   }
   if (!isRepo) return;
   const gi = path.join(project, ".gitignore");
-  if (!keepsGitignore(state)) {
-    check(readLines(gi).some((l) => [".gitignore", "/.gitignore"].includes(l.trim())), ".gitignore lists itself");
+  if (!filesInGit(project).includes(".gitignore") && !keepsGitignore(state)) {
+    check(git(project, ["check-ignore", "-q", "--no-index", ".gitignore"]) !== null, ".gitignore is ignored");
   }
-  const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+  const gitDir = sharedGitDir(project);
   check(readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`)), `.git/info/exclude has the ${NAME} block`);
   const place = hookPlace(project);
   for (const hook of HOOKS) {
@@ -717,11 +970,12 @@ function keepAside(target, rel, backup) {
   const from = path.join(target, rel);
   let to = path.join(backup, rel);
   for (let n = 2; exists(to); n++) {
+    if (isLink(to)) throw new Error(`${to} is a link`);
     if (hashFile(to) === hashFile(from)) return;
     to = path.join(backup, `${rel}.${n}`);
   }
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  fs.copyFileSync(from, to);
+  fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
 }
 
 function fillDefaults(value, defaults) {
@@ -760,7 +1014,7 @@ function updateCopy(project, isRepo) {
   if (!manifest && !exists(list)) throw new Error("this copy cannot update an older install; run init from a full release (rules/setup.md)");
   const retired = manifest ? {} : readJson(list);
   const incoming = new Set(releaseFiles());
-  const backup = path.join(project, ".work", "northstar-backup", from);
+  const backup = path.join(backupRoot(project, isRepo, state.policies), from);
   const keep = [];
   const remove = [];
   for (const rel of relFiles(target)) {
@@ -777,14 +1031,14 @@ function updateCopy(project, isRepo) {
   }
   // Everything that can refuse does so before the first change; every backup exists before the first deletion.
   refuseLinks(target, [...incoming, ...OWN_FILES]);
-  refuseLinks(project, keep.map((f) => `.work/northstar-backup/${from}/${f}`));
+  destinations(project, isRepo, state.policies, target, from);
   for (const rel of keep) keepAside(target, rel, backup);
   for (const rel of remove) fs.rmSync(path.join(target, rel));
   removeEmptyFolders(target);
   copyRelease(target);
   writeManifest(target);
   step(`updated the project copy ${from} -> ${to}`);
-  if (keep.length) step(`${keep.length} files with local changes kept in .work/northstar-backup/${from}/`);
+  if (keep.length) step(`${keep.length} files with local changes kept in ${backup}`);
   install(project, isRepo, { repair: true });
 
   // The version is written last, so an interrupted update runs again.
@@ -912,7 +1166,7 @@ function sync(projectArg, { force = false, accept = false } = {}) {
     notes.push(`The rules moved from ${state.pending.from} to ${state.pending.to}. Apply the "Projects:" items of .agents/skills/${NAME}/CHANGELOG.md between those versions to this project's own files (rules/setup.md, Update), then run update-done.`);
   }
   if (isRepo) {
-    const gitDir = git(project, ["rev-parse", "--absolute-git-dir"]);
+    const gitDir = sharedGitDir(project);
     const place = hookPlace(project);
     const hookOk = place.outside || hookOwner(path.join(place.dir, "commit-msg")) !== "missing";
     const excludeOk = readLines(path.join(gitDir, "info", "exclude")).some((l) => l.startsWith(`# >>> ${NAME}`));
@@ -977,9 +1231,128 @@ function propose(file, projectArg, nameOk) {
   console.log(`in the inbox for the next release: ${dest}`);
 }
 
+// --- machine rules -------------------------------------------------------------------
+
+const GLOBAL_BEGIN = "<!-- >>> northstar -->";
+const GLOBAL_END = "<!-- <<< northstar -->";
+
+function section(text) {
+  const start = text.indexOf(GLOBAL_BEGIN);
+  const end = text.indexOf(GLOBAL_END);
+  if (start < 0 && end < 0) return "";
+  if (start < 0 || end < start || start !== text.lastIndexOf(GLOBAL_BEGIN) || end !== text.lastIndexOf(GLOBAL_END)) {
+    throw new Error("ambiguous Northstar markers");
+  }
+  return text.slice(start, end + GLOBAL_END.length);
+}
+
+function globalRules(flags) {
+  const home = os.homedir();
+  const tools = {
+    claude: [".claude", "CLAUDE.md", "settings.json", ".claude/skills"],
+    codex: [".codex", "AGENTS.md", "config.toml", ".agents/skills"],
+    gemini: [".gemini", "GEMINI.md", "settings.json", ".gemini/skills"],
+  };
+  const selected = [...flags].find((f) => f.startsWith("--tools="));
+  if ([...flags].filter((f) => f.startsWith("--tools")).length > 1) throw new Error("use a single --tools list");
+  if (flags.has("--tools")) throw new Error("use --tools=claude,codex,gemini");
+  const names = selected ? selected.slice(8).split(",") : Object.keys(tools);
+  if (names.some((n) => !Object.hasOwn(tools, n))) throw new Error("choose --tools=claude,codex,gemini");
+  const apply = flags.has("--yes") && !flags.has("--plan");
+  const revert = flags.has("--undo");
+  const body = fs.readFileSync(path.join(TEMPLATES, "global.md"), "utf8").trim();
+  const block = section(body) || [GLOBAL_BEGIN, body, GLOBAL_END].join("\n");
+  const root = path.join(HOME, "backup");
+  const dir = path.join(root, new Date().toISOString().replace(/:/g, "-"));
+  const changes = [];
+  const skills = new Map();
+  let failed = false;
+  for (const [name, [folder, rule, config, library]] of Object.entries(tools)) {
+    const base = path.join(home, folder);
+    if (exists(base) && !fs.statSync(base).isDirectory()) throw new Error(`${base} is not a folder`);
+    const file = path.join(base, rule);
+    const settings = path.join(base, config);
+    const skillDir = path.join(home, library);
+    const size = (p) => exists(p) ? `${fs.statSync(p).size} bytes` : "missing";
+    console.log(`${name === "gemini" ? "gemini/Antigravity" : name}: ${exists(base) ? "present" : "missing"}`);
+    step(`${config}: ${size(settings)}`);
+    const list = exists(skillDir) ? fs.readdirSync(skillDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name) : [];
+    step(`${library}: ${list.join(", ") || (exists(skillDir) ? "empty" : "missing")}`);
+    for (const skill of list) {
+      if (skills.has(skill)) step(`duplicate skill ${skill}: ${skills.get(skill)} and ${library}`);
+      else skills.set(skill, library);
+    }
+    if (isLink(base) || isLink(file) || (exists(file) && fs.statSync(file).nlink > 1)) {
+      step(`${rule} is a link; skipped`);
+      continue;
+    }
+    const text = exists(file) ? fs.readFileSync(file, "utf8") : "";
+    let current;
+    try {
+      current = section(text);
+    } catch (error) {
+      step(`${name} (${rule}): ${error.message}; skipped`);
+      if (apply && names.includes(name)) failed = true;
+      continue;
+    }
+    step(`${rule}: ${size(file)}, Northstar ${!current ? "absent" : current === block ? "current" : "outdated"}`);
+    if (!exists(base) || !names.includes(name)) continue;
+    let replacement = block;
+    let separator = text && !text.endsWith("\n") ? "\n" : "";
+    let created = !exists(file);
+    let metadata;
+    if (revert) {
+      if (!current) continue;
+      refuseLinks(HOME, ["backup"]);
+      const last = exists(root) && fs.readdirSync(root).sort().reverse().find((id) => {
+        if (!/^\d{4}-\d\d-\d\dT/.test(id)) return false;
+        refuseLinks(root, [`${id}/${rule}.json`, `${id}/${rule}`]);
+        return exists(path.join(root, id, rule + ".json"));
+      });
+      if (!last) throw new Error(`no backup for ${file}; nothing was changed`);
+      metadata = path.join(root, last, rule + ".json");
+      const meta = readJson(metadata);
+      created = meta.created;
+      separator = meta.separator === "\n" ? "\n" : "";
+      replacement = created ? "" : section(fs.readFileSync(path.join(root, last, rule), "utf8"));
+    }
+    let next = current ? text.replace(current, () => replacement) : text + separator + block + "\n";
+    if (revert && !replacement) {
+      const start = text.indexOf(current);
+      const left = text.slice(0, start);
+      const right = text.slice(start + current.length).replace(/^\r?\n/, "");
+      next = left.slice(0, left.length - (!right && separator && left.endsWith(separator) ? 1 : 0)) + right;
+    }
+    if (next === text && !revert) continue;
+    step(`${revert ? "restore" : "update"} Northstar section in ${file}`);
+    changes.push({ file, rule, next, separator, created, metadata });
+  }
+  for (const [name, folder] of Object.entries({ Cursor: ".cursor", Windsurf: ".windsurf", Copilot: ".copilot", OpenCode: ".config/opencode" })) {
+    if (exists(path.join(home, folder))) step(`${name} present`);
+  }
+  if (!apply) return step(`apply with: northstar global${revert ? " --undo" : ""}${selected ? " " + selected : ""} --yes`);
+  if (failed) process.exitCode = 1;
+  if (!changes.length) return;
+  if (!revert) {
+    refuseLinks(HOME, ["backup"]);
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(dir);
+    for (const { file, rule, created, separator } of changes) {
+      if (!created) fs.copyFileSync(file, path.join(dir, rule), fs.constants.COPYFILE_EXCL);
+      writeJson(path.join(dir, rule + ".json"), { created, separator });
+    }
+  }
+  for (const { file, next, created, metadata } of changes) {
+    if (revert && created && !next) fs.unlinkSync(file);
+    else fs.writeFileSync(file, next, "utf8");
+    if (revert) fs.renameSync(metadata, metadata + ".undone");
+  }
+}
+
 // --- entry ---------------------------------------------------------------------------
 
-const USAGE = `usage: northstar <init|repair|sync|update-done|fetch|propose|link-skills|untrack|verify|session-check> [project]`;
+const USAGE = `usage: northstar <init|undo|global|repair|sync|update-done|fetch|propose|link-skills|untrack|verify|session-check> [project]`;
 
 function main(argv) {
   const [command, ...rest] = argv;
@@ -990,11 +1363,25 @@ function main(argv) {
     case "init":
     case "install": {
       const { project, isRepo } = resolveProject(projectArg);
-      install(project, isRepo);
+      init(project, isRepo, flags);
       return 0;
     }
+    case "undo": {
+      const { project, isRepo } = resolveProject(projectArg);
+      undo(project, isRepo, flags.has("--yes") && !flags.has("--plan"));
+      return 0;
+    }
+    case "global":
+      globalRules(flags);
+      return process.exitCode || 0;
     case "repair": {
       const { project, isRepo } = resolveProject(projectArg);
+      const current = path.join(project, ".agents", "skills", NAME);
+      const old = path.join(project, ".agents", "skills", LEGACY);
+      const target = exists(current) || !exists(old) ? current : old;
+      refuseLinks(project, [`.agents/skills/${NAME}/state.json`, `.agents/skills/${LEGACY}/state.json`, ".claude/skills"]);
+      const file = path.join(target, "state.json");
+      destinations(project, isRepo, exists(file) ? readJson(file).policies : {}, target, "hooks");
       install(project, isRepo, { repair: true });
       return 0;
     }

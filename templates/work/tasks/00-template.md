@@ -1,11 +1,12 @@
 # Task NN: <title>
 Branch: <feat|fix>/<topic>
 Run (when specified): <model / tool / effort; fallback>
-Read: <brief, relevant decisions, contract, files>
+Model rules: <matching lines from models/<model>/rules.md>
+Read: <brief, matching docs/ pages, data source, files>
+Goal: <outcome; let the worker choose the method>
 Files: <paths>
-Change: <exact>
 Do not touch: <paths>
-Verify: <fast command or check>
+Limit / Verify: <measurable limit, e.g. under 500 ms, measure and repeat; fast command or check>
 Done when: <criteria>
 If blocked: write to `.work/OPEN.md` and stop.
 

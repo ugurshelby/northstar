@@ -16,11 +16,19 @@ grep -viE "^[[:space:]]*co-authored-by:[[:space:]]*($ai_name[[:space:]]*(<|$)|.*
 [ $? -le 1 ] && cat "$msg_file.ns-bak" > "$msg_file"
 rm -f "$msg_file.ns-bak"
 
-banned_file="$(git rev-parse --git-dir)/info/commit-banned"
+banned_file="$(git rev-parse --git-path info/commit-banned)"
 [ -f "$banned_file" ] || exit 0
 
 # What is left in co-author lines with an address are people; their names are not checked.
 body=$(grep -v '^#' "$msg_file" | grep -viE '^[[:space:]]*co-authored-by:.*<[^>]*@[^>]*>')
+# One grep for the whole list. Only diagnose individual expressions on a hit or a broken list.
+patterns=$(sed '/^#/d; /^$/d' "$banned_file")
+[ -n "$patterns" ] || exit 0
+printf '%s\n' "$body" | grep -iE -- "$patterns" >/dev/null
+case $? in
+  1) exit 0 ;;
+  2) echo "northstar: invalid banned pattern; checking the remaining patterns" >&2 ;;
+esac
 status=0
 while IFS= read -r pattern || [ -n "$pattern" ]; do
   case "$pattern" in ''|'#'*) continue ;; esac

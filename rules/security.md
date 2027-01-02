@@ -1,6 +1,6 @@
 # Security: checks for small apps
 
-Apply a check where the feature exists, also in a prototype that is reachable from the internet. Use test accounts and made-up data. Repeat a check when its route, permission, integration or data changes. The project's sensitive paths, providers and accepted exceptions are in `.work/security/PROFILE.md`.
+Apply a check where the feature exists, also in a prototype that is reachable from the internet. Use test accounts and made-up data. Repeat a check when its route, permission, integration or data changes. The project's sensitive paths, providers and accepted exceptions are in `.work/security/PROFILE.md`. When `policies.work` is `none`, check the code and project rules for these and report profile and audit findings in the reply (`continuity.md`).
 
 **In proportion.** Protect secrets, personal data, money and access strictly. Do not hash, encrypt or hide what is public anyway, such as publishable client keys, and do not build your own sign-in or encryption when a maintained one exists. A single-user tool still needs a closed door and a spending limit; it does not need tenant isolation.
 

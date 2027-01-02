@@ -26,10 +26,10 @@ Needs **Node 18+** and **git**.
 **Any agent:**
 
 ```bash
-npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project
+npx --yes --package github:ugurshelby/northstar northstar init path/to/your-project --plan
 ```
 
-Then open the project in your agent and say **"install Northstar"**, in any language. It reads the project, asks a few plain questions and writes the rules. The same command upgrades an older install.
+This previews an install or upgrade. After approval, replace `--plan` with `--yes` to apply (`--docs=local|git` and `--no-work` set how docs and `.work/` are handled, and `undo` reverts a first-time install). For machine-wide rules, preview with `global` and apply with `global --yes` after approval. For project setup, open the project in your agent and say **"install Northstar"**, in any language. It reads the project, asks a few plain questions and writes the rules.
 
 **Claude Code plugin** (2.1.275 or later):
 
@@ -39,14 +39,15 @@ Then open the project in your agent and say **"install Northstar"**, in any lang
 
 Then open your project and run `/northstar:install`. Later, `/northstar:status` tells you where the project stands, `/northstar:add` puts a feature in the brief and builds it, and `/northstar:ship` checks before a release. [All commands](https://github.com/ugurshelby/northstar/tree/main/commands).
 
-On another machine, run `init` again after cloning: hooks and project memory are local and do not come with the clone. Copy `.work/` and `AGENTS.md` over yourself if you want them there.
+After cloning on another machine, preview with `init <project> --plan`, then run `init <project> --yes` if you approve. Hooks and local files stay on the original machine. Copy local `AGENTS.md` and, if used, `.work/` to keep your project memory.
 
 ## What you get
 
-- **Memory.** The brief, the plan, past decisions and open questions live in `.work/`. Every session starts there. [Continuity](rules/continuity.md)
+- **Memory.** System docs, decisions and findings live in `docs/` (in git or local); the brief, live plan and daily logs live in `.work/` (optional with `--no-work`). Every session starts there. [Continuity](rules/continuity.md)
 - **Proof.** "Done" comes with a check, a screenshot or a preview. [Quality](rules/quality.md)
 - **Your limits.** You choose how much the agent does alone, from "check with me" to "run with it". Spending money, deleting user data and the first public launch always wait for you. [Setup](rules/setup.md)
 - **Clean commits.** Local git hooks hold back agent files, tool credits and common secret files such as `.env`. [Publishing](rules/publishing.md), [security](rules/security.md)
+- **Optional skills.** First-party skills (`northstar-design`, `northstar-orchestrator`, `northstar-appshot`) live in their own repositories and install only after your yes. [Skills](rules/skills.md)
 - **The right model for the job.** A dated table says which model to try first, with its sources. [Routing table](models/ROUTING.md)
 
 ## Every model is good at different work
@@ -67,14 +68,15 @@ your-project/
 ├─ AGENTS.md, CLAUDE.md, GEMINI.md      rules for every agent
 ├─ .agents/skills/northstar/            the project's own copy and its settings
 ├─ .claude/                             a reviewer with fresh eyes, session check
-└─ .work/                               brief, plan, decisions, open questions, security notes
+├─ docs/                                system notes, decisions, findings (in git or local)
+└─ .work/                               brief, live plan, daily logs, open questions, security notes (optional)
 ```
 
-These files stay on your machine, out of git. One exception: a `.gitignore` or `AGENTS.md` your team already keeps in git stays there.
+Rule files and `.work/` stay on your machine, out of git; you choose whether `docs/` goes into git or stays local. A `.gitignore` or `AGENTS.md` your team already keeps in git stays there, and a tracked `.gitignore` is never modified.
 
 ## Questions
 
-**Will it change my code?** Installing touches rule files, ignore rules, hooks and local agent settings. It does not change your app's code, rewrite git history or push.
+**Will it change my code?** Installing touches rule files, ignore rules, hooks and local agent settings. It prints a plan first, can be undone after a first-time install, and never changes your app's code, rewrites git history or pushes.
 
 **Does it update itself?** No. About once a day, at session start, it asks this repository for a newer release and tells you. Nothing installs without your yes. Set `policies.updates` to `off` in the project's `state.json` to stop the check.
 

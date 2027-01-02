@@ -1,2 +1,2 @@
 # Agent rules
-Read `AGENTS.md` at the repository root before doing anything. It holds the rules for every agent. Reply to the owner in <owner language>.
+Read `AGENTS.md` at the repository root before doing anything. It holds the rules for every agent, the owner's language included.

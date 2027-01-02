@@ -2,7 +2,7 @@
 # Lines starting with # are ignored. The install appends owner-specific terms from owner.local.json,
 # including words in the owner's own language (forms of address, "stronger model", "agent").
 stronger model|weaker model|bigger model
-handoff note|handoff
+handoff note
 \b(PLAN|OPEN|DECISIONS|ARCHITECTURE|AGENTS|CLAUDE|GEMINI|ASSISTANT_NOTES|QUALITY_GATES_AND_AUDIT)\.md\b
 \.work/
 as an ai|ai agent

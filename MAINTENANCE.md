@@ -13,7 +13,7 @@ Due when the research reports of the week arrive, or when `verify --skill` notes
    - A job moves to another model on an independent measurement, or on the same finding in two reports.
    - A model's `rules.md` has at most ten rules, all about behaviour seen in that model. A new one replaces a weaker one. A rule goes when the model is retired, a newer version fixed it, or eight weeks pass without the claim returning. Rules that prevent lost work stay.
 4. **Prune.** Look at every rule touched this week and at one page of `rules/`. Remove what current models do well without being told, what is said twice and what contradicts another page.
-5. **Apply.** `models/ROUTING.md` with its date, `models/EVIDENCE.md`, the model's profile and rules, and the notes in our own skills that repeat them. Add a "Projects:" line to the changelog when installed projects have to change their own files.
+5. **Apply.** `models/ROUTING.md` with its date, `models/EVIDENCE.md`, the model's profile and rules, and any first-party skill repositories that repeat them. Add a "Projects:" line to the changelog when installed projects have to change their own files.
 6. **Check and show.** Run the checks below. Tell the owner in plain words what changed and why, what was left out, and ask before committing, pushing or releasing.
 
 ## What a rule has to earn
@@ -45,7 +45,7 @@ When files leave the project copy, nothing else is needed: the manifest in each 
 
 | Public repository | This machine only |
 |---|---|
-| rules, templates, scripts, model guidance, our skills, changelog | raw reports (`reports/`), claim ledger and decision notes (`.work/`) |
+| rules, templates, scripts, model guidance, changelog | raw reports (`reports/`), claim ledger and decision notes (`.work/`) |
 | showcase results with their conditions | benchmark runs (`model-test/`) |
 | | plans, idea notebook, owner settings, lesson inbox |
 

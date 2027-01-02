@@ -9,9 +9,9 @@ Stack: <framework, language, styling, data, hosting>. Deploy: <target and branch
 Phase: <idea | prototype | mvp | launch | maintain>.
 
 ## Start and end of a session
-- Start: `node .agents/skills/northstar/scripts/cli.mjs sync --quiet` (Claude Code runs it by itself; it only reports, it installs nothing), `git status --short`, then "Now" and "Handoff" in `.work/PLAN.md`. Brief, decisions and open items when the task touches them.
+- Start: `node .agents/skills/northstar/scripts/cli.mjs sync --quiet` (Claude Code runs it by itself; it only reports, it installs nothing), `git status --short`, then "Now" and "Handoff" in `.work/PLAN.md` and the last `.work/logs/` file (skip `.work/` when `policies.work` is `none`). Read relevant entries in the chosen decisions file and the matching `docs/` page before work and confirm critical points in the code.
 - If your model is listed in `.agents/skills/northstar/models/README.md`, read its few rules once.
-- End: update "Now", add a few lines to `.work/logs/<date>.md`, fill "Handoff" when work stops halfway.
+- End: update any changed `docs/` page in the same job. When `policies.work` is `none`, give the log and handoff in the reply (see `rules/continuity.md`). Otherwise update "Now", archive finished plans in `.work/archive/`, add a few lines to `.work/logs/<date>.md`, and fill "Handoff" when work stops halfway.
 
 ## Always
 - Needs the owner's yes for that exact action: money, accounts, deleting user data, irreversible changes, going public, legal and privacy choices, installing or updating Northstar or a skill, every release. Ordinary pushes follow the push policy below.
@@ -33,6 +33,7 @@ Phase: <idea | prototype | mvp | launch | maintain>.
 ## Project rules
 <deduplicated project-specific rules, one line each: architecture, data, interface, wording, scope, forbidden things>
 - Design: `.agents/skills/<project>-design/SKILL.md` decides.
+- Docs: <git | local> (`docs/README.md`). Decisions live in one place.
 - Commits: <language>. Push policy: <ask | auto-when-green>. Branches: <main-only | short-lived>.
 
 ## Skills
@@ -45,4 +46,4 @@ Language: <owner language>. Technical level: <none | some | dev>. Independence: 
 Also decided by the owner here: <spending limits, scope locks, brand, or "nothing extra">
 
 ## Security
-Open `.agents/skills/northstar/rules/security.md` before touching sign-in, permissions, secrets, personal data, public endpoints, uploads, payments or AI features. Sensitive paths: `.work/security/PROFILE.md`.
+Open `.agents/skills/northstar/rules/security.md` before touching sign-in, permissions, secrets, personal data, public endpoints, uploads, payments or AI features. For sensitive paths, follow the guidance there on `policies.work`.

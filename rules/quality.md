@@ -4,6 +4,7 @@
 
 - Go through the request line by line and mark each part done, missing or not tried. With a part missing, the work is not done.
 - Run the smallest check that can fail for this change, then the project's fast checks. Run the build when routes, configuration, dependencies or migrations changed. Checks that take long run in the background or in CI.
+- A project with a non-obvious run or test path gets a short project `verify` skill: build, run, try to break it, and write what ran and the result.
 - Fix the cause. A hidden warning, a skipped test, a default value or a footnote is not a fix.
 - Missing data stays visibly missing. Never fill it from another record, period or guess.
 - For a bug, reproduce it first. From the MVP on, keep the reproduction as a test.
@@ -22,6 +23,7 @@
 - Validate what crosses a boundary: requests, environment values, stored data, third-party and model output.
 - No empty catch. An error is handled, returned or logged with enough context to find it.
 - A change covers its callers, types, tests and documents together. No half-finished switch to a new pattern.
+- When a much-requested cache entry expires, join requests for the same key into one query and clear the pending entry on failure; across several servers use a shared lock or refresh in the background.
 
 ## Risky changes
 
@@ -29,7 +31,7 @@
 - **Bulk deletes and updates.** List the targets and the count first. Stop when the number is a surprise.
 - **Undo.** A tool's own undo may not cover files changed through the shell. Make sure a commit or a copy exists before a wide change.
 - **Running programs.** Stop only what this session started.
-- **Sensitive paths** (`.work/security/PROFILE.md`): an independent review before the change reaches the main branch. `.claude/agents/critic.md` is a ready reviewer; give it the diff, not your opinion.
+- **Sensitive paths** (see `security.md`): an independent review before the change reaches the main branch. `.claude/agents/critic.md` is a ready reviewer; give it the diff, not your opinion.
 
 ## How much is enough
 
@@ -45,7 +47,7 @@ The phase is in `state.json`. Name it in `AGENTS.md` too.
 
 Propose the next phase when the current one is met. Going public is always the owner's decision. A check that does not fit the project is left out with a one-line reason.
 
-`.work/QUALITY.md` keeps the state of the checks and the measured baseline once the project has them.
+`.work/QUALITY.md` keeps the state of the checks and the measured baseline once the project has them. When `policies.work` is `none`, report them in the reply (`continuity.md`).
 
 ## Decide early, because it is expensive to change
 
